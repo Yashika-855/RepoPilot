@@ -5,7 +5,8 @@ langchain
 langgraph
 langchain-google-genai
 chromadb
-sentence-transformers
+fastembed
+pyvis
 rank-bm25
 tree-sitter
 tree-sitter-python
