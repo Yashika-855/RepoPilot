@@ -6,3 +6,4 @@ data/repos/*
 !data/repos/.gitkeep
 chroma_db/
 .pytest_cache/
+.vscode/
