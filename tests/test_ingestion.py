@@ -148,6 +148,8 @@ def test_ingest_endpoint_success_and_errors(tmp_path: Path, monkeypatch: pytest.
 
     monkeypatch.setattr("backend.api.routes.get_commit_sha", lambda owner, repo: "abcdef1234567890")
     monkeypatch.setattr("backend.api.routes.download_repo", lambda owner, repo, sha: sample_repo)
+    # Indexing has its own tests, and this one must not download the model.
+    monkeypatch.setattr("backend.api.routes.index_repository", lambda repo_id, path, summary: 3)
 
     client = TestClient(app)
     resp = client.post("/ingest", json={"repo_url": "https://github.com/octocat/hello-world"})
@@ -156,6 +158,7 @@ def test_ingest_endpoint_success_and_errors(tmp_path: Path, monkeypatch: pytest.
     assert data["repo_id"] == make_repo_id("octocat", "hello-world", "abcdef1234567890")
     assert data["repo_id"] == "octocat__hello-world__abcdef1"
     assert data["entry_points"] == ["app.py"]
+    assert data["chunk_count"] == 3
     assert data["languages"]["Python"] == 2
     assert data["dependencies"]["python"] == ["fastapi"]
 

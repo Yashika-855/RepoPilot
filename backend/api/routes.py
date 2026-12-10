@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -13,8 +15,10 @@ from backend.ingestion.github_client import (
     make_repo_id,
     parse_repo_url,
 )
+from backend.ingestion.indexer import index_repository
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class IngestRequest(BaseModel):
@@ -32,8 +36,14 @@ def ingest_repository(payload: IngestRequest) -> dict:
         repo_id = make_repo_id(owner, repo, sha)
         repo_path = download_repo(owner, repo, sha)
         summary = analyze_repository_files(repo_path)
+        chunk_count = index_repository(repo_id, repo_path, summary)
     except GitHubIngestionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Indexing failed")
+        raise HTTPException(
+            status_code=500, detail="Indexing failed. Check the server log."
+        ) from exc
 
     return {
         "repo_id": repo_id,
@@ -47,4 +57,5 @@ def ingest_repository(payload: IngestRequest) -> dict:
         "languages": summary["languages"],
         "dependencies": summary["dependencies"],
         "entry_points": summary["entry_points"],
+        "chunk_count": chunk_count,
     }
