@@ -168,3 +168,21 @@ def test_ingest_endpoint_success_and_errors(tmp_path: Path, monkeypatch: pytest.
     monkeypatch.setattr("backend.api.routes.get_commit_sha", raise_not_found)
     missing_resp = client.post("/ingest", json={"repo_url": "https://github.com/octocat/missing"})
     assert missing_resp.status_code == 404
+def test_dependencies_only_read_from_repo_root(tmp_path: Path):
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "1.0"\ndependencies = ["colorama"]\n',
+        encoding="utf-8",
+    )
+    nested = tmp_path / "examples" / "demo"
+    nested.mkdir(parents=True)
+    (nested / "pyproject.toml").write_text(
+        '[project]\nname = "ex"\nversion = "1.0"\ndependencies = ["pillow"]\n',
+        encoding="utf-8",
+    )
+    (nested / "package.json").write_text(
+        '{"dependencies": {"left-pad": "1.0.0"}}', encoding="utf-8"
+    )
+
+    result = analyze_repository_files(tmp_path)
+
+    assert result["dependencies"] == {"python": ["colorama"]}

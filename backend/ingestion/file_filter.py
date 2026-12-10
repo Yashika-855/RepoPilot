@@ -221,12 +221,16 @@ def analyze_repository_files(
             lower_name = file_name.lower()
             if lower_name in ENTRY_POINT_NAMES:
                 entry_points.append(rel_posix)
-            if lower_name == "requirements.txt":
-                python_deps.extend(_parse_requirements_txt(full_path))
-            elif lower_name == "pyproject.toml":
-                python_deps.extend(_parse_pyproject_toml(full_path))
-            elif lower_name == "package.json":
-                js_deps.extend(_parse_package_json(full_path))
+
+            # Dependency manifests are read from the repo root only, so files in
+            # examples/, docs/ or tests/ do not leak into the project's dependencies.
+            if rel_path.parent == Path("."):
+                if lower_name == "requirements.txt":
+                    python_deps.extend(_parse_requirements_txt(full_path))
+                elif lower_name == "pyproject.toml":
+                    python_deps.extend(_parse_pyproject_toml(full_path))
+                elif lower_name == "package.json":
+                    js_deps.extend(_parse_package_json(full_path))
 
     dependencies = {}
     deduped_py = _dedupe_preserve_order(python_deps)
