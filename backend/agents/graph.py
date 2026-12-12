@@ -1,5 +1,9 @@
 """Connect the seven agents with LangGraph. Each agent module defines run(state)."""
 
+import json
+import logging
+import time
+
 from langgraph.graph import END, START, StateGraph
 
 from backend.agents import (
@@ -13,6 +17,8 @@ from backend.agents import (
 )
 from backend.agents.state import AgentState
 
+log = logging.getLogger("repopilot.agents")
+
 ROUTES = {
     "qa": ["explainer"],
     "architecture": ["explainer"],
@@ -23,10 +29,28 @@ ROUTES = {
 ANALYSTS = ["explainer", "bug_detector", "reviewer"]
 
 
+def timed(name, fn):
+    """Log each agent's name, duration and output size."""
+
+    def wrapper(state):
+        start = time.perf_counter()
+        try:
+            out = fn(state)
+        except Exception:
+            log.warning("agent=%s failed after %.2fs", name, time.perf_counter() - start)
+            raise
+        size = len(json.dumps(out, default=str))
+        log.info("agent=%s seconds=%.2f output_chars=%d", name, time.perf_counter() - start, size)
+        return out
+
+    return wrapper
+
+
 def build_graph():
     g = StateGraph(AgentState)
     for module in (orchestrator, repository, retrieval, explainer, bug_detector, reviewer, verifier):
-        g.add_node(module.__name__.split(".")[-1], module.run)
+        name = module.__name__.split(".")[-1]
+        g.add_node(name, timed(name, module.run))
     g.add_edge(START, "orchestrator")
     g.add_edge("orchestrator", "repository")
     g.add_edge("repository", "retrieval")
