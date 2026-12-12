@@ -44,12 +44,6 @@ def upsert_chunks(collection, chunks: list[dict], embeddings: list[list[float]])
         )
 
 
-def search(repo_id, query, top=20):
-    from backend.ingestion.indexer import get_model  # avoids circular import
-    col = client.get_collection(collection_name(repo_id))
-    vector = next(iter(get_model().query_embed(query))).tolist()
-    result = col.query(query_embeddings=[vector], n_results=min(top, col.count()))
-    return result["ids"][0]
 def search(repo_id: str, query_embedding: list[float], top: int = 8) -> list[dict]:
     collection = _client().get_collection(collection_name(repo_id))
     result = collection.query(query_embeddings=[query_embedding], n_results=top)
