@@ -21,6 +21,7 @@ from backend.ingestion.github_client import (
 from backend.ingestion.indexer import index_repository
 from backend.agents.graph import build_graph
 from backend.llm.gemini import LLMError
+from backend.report import build_report
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -139,3 +140,29 @@ def ask(req: AskRequest) -> dict:
         logger.exception("Answering failed")
         raise HTTPException(500, "Answering failed. Check the server log.") from exc
     return format_answer(state)
+
+
+REPORT_REPO_ID = re.compile(r"[A-Za-z0-9-]+__[A-Za-z0-9._-]+__[0-9a-f]{7}")
+
+
+class ReportRequest(BaseModel):
+    """The result returned by /ask, sent back so the report matches what the user saw."""
+
+    repo_id: str
+    question: str
+    task_type: str | None = None
+    verified_findings: list[dict] = []
+    unverified: list[dict] = []
+
+
+@router.post("/report")
+def report(req: ReportRequest) -> dict:
+    """Build a Markdown report from an /ask result. No model calls."""
+    if not REPORT_REPO_ID.fullmatch(req.repo_id):
+        raise HTTPException(422, "Invalid repo_id.")
+    try:
+        text = build_report(req.model_dump())
+    except (KeyError, TypeError, ValueError) as exc:
+        logger.exception("Report failed")
+        raise HTTPException(422, "The result could not be turned into a report.") from exc
+    return {"report": text}
