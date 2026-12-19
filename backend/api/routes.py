@@ -20,8 +20,10 @@ from backend.ingestion.github_client import (
 )
 from backend.ingestion.indexer import index_repository
 from backend.agents.graph import build_graph
+from backend.agents.state import TaskType
 from backend.llm.gemini import LLMError
 from backend.report import build_report
+from backend.retrieval import code_graph
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -70,6 +72,7 @@ def ingest_repository(payload: IngestRequest) -> dict:
 class AskRequest(BaseModel):
     repo_id: str
     question: str
+    task_type: TaskType | None = None  # the UI can force a task, e.g. the Bugs tab
 
 
 @lru_cache(maxsize=1)
@@ -133,7 +136,10 @@ def ask(req: AskRequest) -> dict:
     ).exists():
         raise HTTPException(404, "Unknown repo_id. Analyze the repository first.")
     try:
-        state = get_graph().invoke({"query": req.question, "repo_id": req.repo_id})
+        initial = {"query": req.question, "repo_id": req.repo_id}
+        if req.task_type:
+            initial["task_type"] = req.task_type
+        state = get_graph().invoke(initial)
     except LLMError as exc:
         raise HTTPException(503, str(exc)) from exc
     except Exception as exc:
@@ -166,3 +172,17 @@ def report(req: ReportRequest) -> dict:
         logger.exception("Report failed")
         raise HTTPException(422, "The result could not be turned into a report.") from exc
     return {"report": text}
+
+
+@router.get("/graph/{repo_id}")
+def import_graph(repo_id: str) -> dict:
+    """Return the import graph of an indexed repository: edges mean "file A imports file B"."""
+    path = Path("data/repos") / f"{repo_id}.graph.json"
+    if not re.fullmatch(r"[\w.-]+", repo_id) or not path.exists():
+        raise HTTPException(404, "Unknown repo_id. Analyze the repository first.")
+    graph = code_graph.load_graph(path)
+    return {
+        "nodes": sorted(graph.nodes),
+        "edges": sorted([a, b] for a, b in graph.edges),
+        "external": list(graph.graph.get("external", [])),
+    }

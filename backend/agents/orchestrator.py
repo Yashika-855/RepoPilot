@@ -1,8 +1,9 @@
 """Orchestrator: decide which kind of task the user is asking for."""
 
 import logging
+from typing import get_args
 
-from backend.agents.state import Plan
+from backend.agents.state import Plan, TaskType
 from backend.llm.gemini import LLMError, ask_structured
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,8 @@ Request: {query}"""
 
 
 def run(state: dict) -> dict:
+    if state.get("task_type") in get_args(TaskType):  # chosen by the UI, so no model call is needed
+        return {"task_type": state["task_type"]}
     try:
         plan = ask_structured(PROMPT.format(query=state["query"]), Plan)
         task_type = plan.task_type
