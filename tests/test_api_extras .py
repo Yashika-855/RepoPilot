@@ -34,11 +34,13 @@ def test_ask_passes_a_forced_task_type_to_the_graph(indexed, monkeypatch):
     seen = {}
 
     class FakeGraph:
-        def invoke(self, initial):
+        def stream(self, initial, stream_mode=None):
             seen.update(initial)
-            return {"task_type": initial.get("task_type"), "verified_findings": [], "unverified": [], "chunks": []}
+            yield "values", {"task_type": initial.get("task_type"), "verified_findings": [], "unverified": [],
+                             "chunks": []}
 
     monkeypatch.setattr(routes, "get_graph", lambda: FakeGraph())
+    routes._cache.clear()
     ok = client.post("/ask", json={"repo_id": indexed, "question": "find bugs", "task_type": "bug_scan"})
     assert ok.status_code == 200 and seen["task_type"] == "bug_scan"
     seen.clear()

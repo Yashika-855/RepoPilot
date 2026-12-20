@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -23,18 +24,30 @@ ss.setdefault("latest", None)    # result shown in the Report tab
 ss.setdefault("arch", {})        # cached import-graph pages
 
 
+def request_error(exc):
+    """A plain-language message for a failed request."""
+    if isinstance(exc, requests.ConnectionError):
+        return f"Cannot reach the backend at {API}. Start it with: uvicorn backend.main:app --reload"
+    if isinstance(exc, requests.Timeout):
+        return "The backend took too long to answer. Try a smaller repository or a shorter question."
+    return "Could not talk to the backend."
+
+
+def rejected(response):
+    """The message for a reply that is not OK. Never show raw server output."""
+    try:
+        detail = response.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    return detail if isinstance(detail, str) else "The request was rejected."
+
+
 def call(method, path, body=None):
     """Call the backend. Show a friendly message and return None on any failure."""
     try:
         response = requests.request(method, f"{API}{path}", json=body, timeout=600)
-    except requests.ConnectionError:
-        st.error(f"Cannot reach the backend at {API}. Start it with: uvicorn backend.main:app --reload")
-        return None
-    except requests.Timeout:
-        st.error("The backend took too long to answer. Try a smaller repository or a shorter question.")
-        return None
-    except requests.RequestException:
-        st.error("Could not talk to the backend.")
+    except requests.RequestException as exc:
+        st.error(request_error(exc))
         return None
     try:
         payload = response.json()
@@ -42,17 +55,80 @@ def call(method, path, body=None):
         st.error("The backend sent a reply that could not be read.")
         return None
     if not response.ok:
-        detail = payload.get("detail") if isinstance(payload, dict) else None
-        st.error(detail if isinstance(detail, str) else "The request was rejected.")
+        st.error(rejected(response))
         return None
     return payload
+
+
+def ask_with_progress(body):
+    """Call /ask/stream and show each agent as soon as it finishes. Returns the result or None."""
+    data = None
+    with st.status("The agents are reading the code...", expanded=True) as status:
+        try:
+            response = requests.request("POST", f"{API}/ask/stream", json=body, timeout=600, stream=True)
+        except requests.RequestException as exc:
+            status.update(label="Could not reach the backend", state="error")
+            st.error(request_error(exc))
+            return None
+        if not response.ok:
+            status.update(label="The request was rejected", state="error")
+            st.error(rejected(response))
+            return None
+        problem = None
+        try:
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                kind = event.get("event")
+                if kind == "agent":
+                    st.write(f"✓ **{event['agent']}** · {event['seconds']}s · {event['summary']}")
+                elif kind == "cached":
+                    st.write("✓ Answer found in the cache, so no agents had to run.")
+                elif kind == "error":
+                    problem = event.get("detail", "Something went wrong while answering.")
+                elif kind == "result":
+                    data = event["data"]
+        except requests.RequestException:
+            problem = "The connection to the backend was lost before an answer arrived."
+        if data is None:
+            status.update(label="No answer", state="error")
+            st.error(problem or "The backend stopped before it sent an answer.")
+            return None
+        total = sum(t.get("seconds", 0) for t in data.get("trace", []))
+        status.update(label="Done" + (f" in {total:.1f}s of agent time" if total else ""),
+                      state="complete", expanded=False)
+    return data
+
+
+def show_trace(data):
+    """The "How I got this" panel: which agents ran, how long they took and what they produced."""
+    with st.expander("How I got this"):
+        if data.get("from_cache"):
+            st.caption("This question was asked before, so the saved answer was used. "
+                       "The agents below ran for the first time it was asked.")
+        trace = data.get("trace", [])
+        if not trace:
+            st.caption("No agent details are available for this answer.")
+            return
+        st.table(pd.DataFrame([{"Agent": t["agent"], "Seconds": f"{t['seconds']:.2f}", "What it produced": t["summary"]}
+                               for t in trace]))
+        extra = []
+        if data.get("task_type"):
+            extra.append(f"task type: {data['task_type']}")
+        if data.get("retries"):
+            extra.append(f"{data['retries']} retry(ies) with more code")
+        st.caption(" · ".join(extra))
 
 
 def run_question(question, task_type=None):
     body = {"repo_id": ss.repo["repo_id"], "question": question}
     if task_type:
         body["task_type"] = task_type
-    data = call("POST", "/ask", body)
+    data = ask_with_progress(body)
     if not data:
         return None
     report = call("POST", "/report", {
@@ -119,8 +195,7 @@ def scan_tab(task_type, title, button, prompt, kinds):
                           placeholder="e.g. the load_models function, or app.py")
     if st.button(button, key=f"scan_{task_type}"):
         question = f"{prompt} {focus.strip()}" if focus.strip() else f"{prompt} this repository"
-        with st.spinner("The agents are reading the code..."):
-            record = run_question(question, task_type)
+        record = run_question(question, task_type)
         if record:
             ss.scans[task_type] = record
     record = ss.scans.get(task_type)
@@ -132,6 +207,7 @@ def scan_tab(task_type, title, button, prompt, kinds):
         if heading:
             st.subheader(heading)
         show_findings(record, kind, empty)
+    show_trace(record["data"])
 
 
 def architecture_tab():
@@ -206,8 +282,7 @@ if not ss.repo:
 
 question = st.chat_input("Ask about the code")
 if question:
-    with st.spinner("The agents are reading the code..."):
-        record = run_question(question)
+    record = run_question(question)
     if record:
         ss.history.append(record)
 
@@ -223,6 +298,7 @@ with chat:
             for c in record["data"]["citations"]:
                 show_citation(c)
             show_unverified(record["data"])
+            show_trace(record["data"])
 
 with arch:
     architecture_tab()

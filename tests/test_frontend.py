@@ -46,13 +46,16 @@ def test_graph_html_caps_nodes_and_neutralises_file_names():
 
 
 class Reply:
-    ok = True
-
-    def __init__(self, payload):
+    def __init__(self, payload=None, lines=(), ok=True):
         self._payload = payload
+        self._lines = lines
+        self.ok = ok
 
     def json(self):
         return self._payload
+
+    def iter_lines(self):
+        return iter(self._lines)
 
 
 REF = {"file_path": "app.py", "start_line": 3, "end_line": 9}
@@ -63,8 +66,31 @@ BUG = {"kind": "bug", "chunk_label": "C1", "severity": "high", "description": "B
        "fix": "Do better", "confidence": 0.8, "references": [REF]}
 
 
-def fake_backend(calls):
-    def request(method, url, json=None, timeout=None):
+TRACE = [{"agent": "orchestrator", "seconds": 0.5, "output_chars": 20, "summary": "task type: qa"},
+         {"agent": "verifier", "seconds": 1.5, "output_chars": 90, "summary": "1 verified, 1 unverified"}]
+
+
+def stream_lines(result=None, error=None, cached=False):
+    import json as j
+    out = [] if cached else [j.dumps({"event": "agent", **t}).encode() for t in TRACE]
+    if cached:
+        out.append(j.dumps({"event": "cached"}).encode())
+    if error:
+        out.append(j.dumps({"event": "error", "status": 503, "detail": error}).encode())
+    if result:
+        out.append(j.dumps({"event": "result", "data": result}).encode())
+    return out
+
+
+def ask_result(task):
+    return {"answer": "1. Returns one (app.py:3-9)", "task_type": task, "citations": [CITATION],
+            "verified_findings": [BUG] if task == "bug_scan" else [STEP],
+            "unverified": [{"kind": "explanation", "text": "Made up", "reason": "evidence not found"}],
+            "retries": 0, "trace": TRACE}
+
+
+def fake_backend(calls, stream=None):
+    def request(method, url, json=None, timeout=None, stream_flag=None, **kwargs):
         calls.append((method, url.split("8000")[-1], json))
         if url.endswith("/ingest"):
             return Reply({"repo_id": "octo-cat__my_repo__abc1234", "owner": "octo-cat", "repo": "my_repo",
@@ -72,12 +98,10 @@ def fake_backend(calls):
                           "languages": {"Python": 40, "Markdown": 5}, "dependencies": {"python": ["requests"]},
                           "entry_points": ["app.py"],
                           "file_tree": {"name": "r", "type": "dir", "children": [{"name": "app.py", "type": "file"}]}})
-        if url.endswith("/ask"):
-            bug_scan = (json or {}).get("task_type") == "bug_scan"
-            return Reply({"answer": "1. Returns one (app.py:3-9)", "task_type": (json or {}).get("task_type", "qa"),
-                          "citations": [CITATION], "verified_findings": [BUG] if bug_scan else [STEP],
-                          "unverified": [{"kind": "explanation", "text": "Made up", "reason": "evidence not found"}],
-                          "retries": 0})
+        if url.endswith("/ask/stream"):
+            if stream is not None:
+                return stream
+            return Reply(lines=stream_lines(ask_result((json or {}).get("task_type") or "qa")))
         if url.endswith("/report"):
             return Reply({"report": "# RepoPilot report\n\nbody"})
         if "/graph/" in url:
@@ -127,8 +151,27 @@ def test_chat_question_shows_answer_citation_and_report(app):
     assert any("Returns one" in e.value for e in app.chat_message[1].markdown)
     assert any(e.label == "app.py:3-9" for e in app.expander)
     assert "# RepoPilot report" in app.tabs[4].markdown[0].value
-    asks = [c for c in app.calls if c[1] == "/ask"]
+    asks = [c for c in app.calls if c[1] == "/ask/stream"]
     assert "task_type" not in asks[0][2]
+
+
+def test_how_i_got_this_panel_lists_each_agent(app):
+    analyze(app)
+    app.chat_input[0].set_value("What does f do?").run()
+    assert not app.exception
+    assert any(e.label == "How I got this" for e in app.expander)
+    table = app.table[0].value
+    assert list(table["Agent"]) == ["orchestrator", "verifier"]
+    assert list(table["Seconds"]) == ["0.50", "1.50"]
+    assert list(table["What it produced"]) == ["task type: qa", "1 verified, 1 unverified"]
+
+
+def test_progress_shows_each_agent_as_it_finishes(app):
+    analyze(app)
+    app.chat_input[0].set_value("What does f do?").run()
+    written = " ".join(m.value for m in app.status[0].markdown)
+    assert "orchestrator" in written and "task type: qa" in written and "verifier" in written
+    assert app.status[0].state == "complete"
 
 
 def test_bugs_tab_forces_the_bug_scan_task(app):
@@ -137,7 +180,7 @@ def test_bugs_tab_forces_the_bug_scan_task(app):
     app.text_input(key="focus_bug_scan").set_value("app.py")
     scan.click().run()
     assert not app.exception
-    ask = [c for c in app.calls if c[1] == "/ask"][-1][2]
+    ask = [c for c in app.calls if c[1] == "/ask/stream"][-1][2]
     assert ask["task_type"] == "bug_scan" and ask["question"] == "Find bugs in app.py"
     assert any("Bad thing" in m.value for m in app.tabs[2].markdown)
 
@@ -151,3 +194,42 @@ def test_backend_down_gives_a_friendly_message(monkeypatch):
     at.sidebar.button[0].click().run()
     assert not at.exception
     assert any("Cannot reach the backend" in e.value for e in at.error)
+
+
+def test_error_event_from_the_backend_is_shown_in_plain_words(monkeypatch):
+    calls = []
+    monkeypatch.setattr(requests, "request",
+                        fake_backend(calls, Reply(lines=stream_lines(error="Gemini daily or per-minute limit reached."))))
+    at = analyze(AppTest.from_file(str(FRONTEND / "app.py"), default_timeout=30).run())
+    at.chat_input[0].set_value("q").run()
+    assert not at.exception
+    assert any("limit reached" in e.value for e in at.error)
+    assert at.status[0].state == "error" and [m.name for m in at.chat_message] == []
+
+
+def test_stream_that_ends_without_an_answer_is_reported(monkeypatch):
+    calls = []
+    monkeypatch.setattr(requests, "request", fake_backend(calls, Reply(lines=[])))
+    at = analyze(AppTest.from_file(str(FRONTEND / "app.py"), default_timeout=30).run())
+    at.chat_input[0].set_value("q").run()
+    assert any("stopped before it sent an answer" in e.value for e in at.error)
+
+
+def test_rejected_question_shows_the_server_message(monkeypatch):
+    calls = []
+    monkeypatch.setattr(requests, "request", fake_backend(
+        calls, Reply({"detail": "Unknown repo_id. Analyze the repository first."}, ok=False)))
+    at = analyze(AppTest.from_file(str(FRONTEND / "app.py"), default_timeout=30).run())
+    at.chat_input[0].set_value("q").run()
+    assert any("Unknown repo_id" in e.value for e in at.error)
+
+
+def test_cached_answer_is_explained(monkeypatch):
+    calls = []
+    result = {**ask_result("qa"), "from_cache": True}
+    monkeypatch.setattr(requests, "request", fake_backend(calls, Reply(lines=stream_lines(result, cached=True))))
+    at = analyze(AppTest.from_file(str(FRONTEND / "app.py"), default_timeout=30).run())
+    at.chat_input[0].set_value("q").run()
+    assert not at.exception
+    assert "cache" in " ".join(m.value for m in at.status[0].markdown)
+    assert any("saved answer was used" in c.value for c in at.caption)

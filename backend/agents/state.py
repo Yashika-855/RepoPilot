@@ -1,6 +1,7 @@
 """Shared state and output shapes for all agents."""
 
-from typing import Literal, TypedDict
+import operator
+from typing import Annotated, Literal, TypedDict
 
 from pydantic import BaseModel
 
@@ -48,3 +49,4 @@ class AgentState(TypedDict, total=False):
     retry_count: int
     retry_needed: bool
     report: str
+    trace: Annotated[list[dict], operator.add]  # one entry per agent run, for the UI

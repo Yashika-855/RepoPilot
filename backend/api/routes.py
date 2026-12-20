@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from backend.ingestion.file_filter import analyze_repository_files
@@ -125,27 +128,74 @@ def format_answer(state: dict) -> dict:
         "verified_findings": verified,
         "unverified": unverified,
         "retries": state.get("retry_count", 0),
+        "trace": state.get("trace", []),
     }
+
+
+_cache: OrderedDict = OrderedDict()  # (repo_id, question, task_type) -> result
+CACHE_MAX = 64
+
+
+def check_repo(repo_id: str) -> None:
+    if not re.fullmatch(r"[\w.-]+", repo_id) or not Path(f"data/repos/{repo_id}.indexed").exists():
+        raise HTTPException(404, "Unknown repo_id. Analyze the repository first.")
+
+
+def answer_events(req: AskRequest):
+    """Run the agents and yield progress events, then one result (or error) event.
+
+    A repeated question about the same indexed commit is answered from the cache.
+    """
+    key = (req.repo_id, " ".join(req.question.lower().split()), req.task_type)
+    if key in _cache:
+        _cache.move_to_end(key)
+        yield {"event": "cached"}
+        yield {"event": "result", "data": {**_cache[key], "from_cache": True}}
+        return
+    initial = {"query": req.question, "repo_id": req.repo_id}
+    if req.task_type:
+        initial["task_type"] = req.task_type
+    final = None
+    try:
+        for mode, chunk in get_graph().stream(initial, stream_mode=["updates", "values"]):
+            if mode == "updates":
+                for output in chunk.values():
+                    for entry in (output or {}).get("trace", []):
+                        yield {"event": "agent", **entry}
+            else:
+                final = chunk
+    except LLMError as exc:
+        yield {"event": "error", "status": 503, "detail": str(exc)}
+        return
+    except Exception:
+        logger.exception("Answering failed")
+        yield {"event": "error", "status": 500, "detail": "Something went wrong while answering. Please try again."}
+        return
+    result = format_answer(final or {})
+    _cache[key] = result
+    while len(_cache) > CACHE_MAX:
+        _cache.popitem(last=False)
+    yield {"event": "result", "data": result}
 
 
 @router.post("/ask")
 def ask(req: AskRequest) -> dict:
     """Run the agents on a question about an indexed repository."""
-    if not re.fullmatch(r"[\w.-]+", req.repo_id) or not Path(
-        f"data/repos/{req.repo_id}.indexed"
-    ).exists():
-        raise HTTPException(404, "Unknown repo_id. Analyze the repository first.")
-    try:
-        initial = {"query": req.question, "repo_id": req.repo_id}
-        if req.task_type:
-            initial["task_type"] = req.task_type
-        state = get_graph().invoke(initial)
-    except LLMError as exc:
-        raise HTTPException(503, str(exc)) from exc
-    except Exception as exc:
-        logger.exception("Answering failed")
-        raise HTTPException(500, "Answering failed. Check the server log.") from exc
-    return format_answer(state)
+    check_repo(req.repo_id)
+    for event in answer_events(req):
+        if event["event"] == "error":
+            raise HTTPException(event["status"], event["detail"])
+        if event["event"] == "result":
+            return event["data"]
+    raise HTTPException(500, "Something went wrong while answering. Please try again.")
+
+
+@router.post("/ask/stream")
+def ask_stream(req: AskRequest) -> StreamingResponse:
+    """Same as /ask, but sends one JSON line per finished agent so the UI can show progress."""
+    check_repo(req.repo_id)
+    lines = (json.dumps(event) + "\n" for event in answer_events(req))
+    return StreamingResponse(lines, media_type="application/x-ndjson")
 
 
 REPORT_REPO_ID = re.compile(r"[A-Za-z0-9-]+__[A-Za-z0-9._-]+__[0-9a-f]{7}")
