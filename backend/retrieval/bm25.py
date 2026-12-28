@@ -37,8 +37,9 @@ def hybrid_search(repo_id, query, top=8):
     by_id, bm25 = load_index(repo_id)
     ids = list(by_id)
     scores = bm25.get_scores(tokenize(query))
-    order = sorted(range(len(ids)), key=lambda i: scores[i], reverse=True)[:20]
-    keyword_ids = [ids[i] for i in order if scores[i] != 0]
-    found = vector_store.search(repo_id, embed_query(query), top=20)
+    order = sorted(range(len(ids)), key=lambda i: scores[i], reverse=True)
+    matched = [ids[i] for i in order if scores[i] != 0]
+    keyword_ids = vector_store.prefer_source(matched, query, lambda i: by_id[i]["file_path"])[:20]
+    found = vector_store.search(repo_id, embed_query(query), top=20, query=query)
     vector_ids = [m["id"] for m in found]
     return [by_id[i] for i in rrf([keyword_ids, vector_ids], top=top) if i in by_id]

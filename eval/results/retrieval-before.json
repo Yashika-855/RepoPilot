@@ -1,0 +1,130 @@
+{
+  "Where is a signature verified?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How is the signing key derived from the secret key and salt?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is an expired signature detected?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How is a payload compressed to make a URL-safe token?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Which exception is raised when a signature does not match, and where is it defined?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How are bytes base64 encoded and decoded?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How does the serializer try older keys or fallback signers when loading data?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Which module does the timed serializer import its base serializer class from?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where are command line arguments parsed into options and arguments?": {
+    "vector": false,
+    "hybrid": false
+  },
+  "How is the echo function that prints output implemented?": {
+    "vector": false,
+    "hybrid": false
+  },
+  "Where is the user asked for yes or no confirmation?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How is the progress bar drawn in the terminal?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is a value checked against a fixed list of choices?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How can tests invoke a command and capture its output?": {
+    "vector": false,
+    "hybrid": false
+  },
+  "How is the current context retrieved from anywhere in the program?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How are the @command and @option decorators built?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is authentication implemented for an incoming request?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How is a new authentication strategy registered?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is the user serialized into the session?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How is a user logged in and the session regenerated?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is it checked whether a request is authenticated?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How is the logged-in user restored from the session on later requests?": {
+    "vector": false,
+    "hybrid": true
+  },
+  "What error type is used when authentication fails?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Which module connects the initialize and authenticate middleware to the framework?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is the Express application object created?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How does app.use add middleware?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is the response body sent to the client?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How does a redirect response work?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "Where is the client IP address worked out from a request?": {
+    "vector": true,
+    "hybrid": true
+  },
+  "How is a view template found on disk and rendered?": {
+    "vector": false,
+    "hybrid": true
+  },
+  "Where is the trust proxy setting turned into a function?": {
+    "vector": false,
+    "hybrid": false
+  },
+  "Which local modules does the application module depend on?": {
+    "vector": true,
+    "hybrid": false
+  }
+}

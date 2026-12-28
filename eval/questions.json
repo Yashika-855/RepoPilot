@@ -1,0 +1,361 @@
+[
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "Where is a signature verified?",
+    "expected_files": [
+      "src/itsdangerous/signer.py"
+    ],
+    "expected_symbols": [
+      "Signer.verify_signature",
+      "HMACAlgorithm"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "How is the signing key derived from the secret key and salt?",
+    "expected_files": [
+      "src/itsdangerous/signer.py"
+    ],
+    "expected_symbols": [
+      "Signer.derive_key"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "Where is an expired signature detected?",
+    "expected_files": [
+      "src/itsdangerous/timed.py"
+    ],
+    "expected_symbols": [
+      "TimestampSigner.unsign"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "How is a payload compressed to make a URL-safe token?",
+    "expected_files": [
+      "src/itsdangerous/url_safe.py"
+    ],
+    "expected_symbols": [
+      "URLSafeSerializerMixin.dump_payload"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "Which exception is raised when a signature does not match, and where is it defined?",
+    "expected_files": [
+      "src/itsdangerous/exc.py"
+    ],
+    "expected_symbols": [
+      "BadSignature"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "How are bytes base64 encoded and decoded?",
+    "expected_files": [
+      "src/itsdangerous/encoding.py"
+    ],
+    "expected_symbols": [
+      "base64_encode",
+      "base64_decode"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "How does the serializer try older keys or fallback signers when loading data?",
+    "expected_files": [
+      "src/itsdangerous/serializer.py"
+    ],
+    "expected_symbols": [
+      "Serializer.iter_unsigners",
+      "Serializer.loads"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "question": "Which module does the timed serializer import its base serializer class from?",
+    "expected_files": [
+      "src/itsdangerous/timed.py"
+    ],
+    "expected_symbols": [
+      "TimedSerializer"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "Where are command line arguments parsed into options and arguments?",
+    "expected_files": [
+      "src/click/core.py"
+    ],
+    "expected_symbols": [
+      "Command.parse_args",
+      "Command._scan_tokens"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "How is the echo function that prints output implemented?",
+    "expected_files": [
+      "src/click/utils.py"
+    ],
+    "expected_symbols": [
+      "echo"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "Where is the user asked for yes or no confirmation?",
+    "expected_files": [
+      "src/click/termui.py"
+    ],
+    "expected_symbols": [
+      "confirm"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "How is the progress bar drawn in the terminal?",
+    "expected_files": [
+      "src/click/_termui_impl.py"
+    ],
+    "expected_symbols": [
+      "ProgressBar.render_progress"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "Where is a value checked against a fixed list of choices?",
+    "expected_files": [
+      "src/click/types.py"
+    ],
+    "expected_symbols": [
+      "Choice"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "How can tests invoke a command and capture its output?",
+    "expected_files": [
+      "src/click/testing.py"
+    ],
+    "expected_symbols": [
+      "CliRunner"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "How is the current context retrieved from anywhere in the program?",
+    "expected_files": [
+      "src/click/globals.py"
+    ],
+    "expected_symbols": [
+      "get_current_context"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/pallets/click",
+    "sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+    "question": "How are the @command and @option decorators built?",
+    "expected_files": [
+      "src/click/decorators.py"
+    ],
+    "expected_symbols": [
+      "command",
+      "option"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "Where is authentication implemented for an incoming request?",
+    "expected_files": [
+      "lib/middleware/authenticate.js"
+    ],
+    "expected_symbols": [
+      "authenticate"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "How is a new authentication strategy registered?",
+    "expected_files": [
+      "lib/authenticator.js"
+    ],
+    "expected_symbols": [
+      "Authenticator.prototype.use"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "Where is the user serialized into the session?",
+    "expected_files": [
+      "lib/authenticator.js"
+    ],
+    "expected_symbols": [
+      "Authenticator.prototype.serializeUser"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "How is a user logged in and the session regenerated?",
+    "expected_files": [
+      "lib/sessionmanager.js"
+    ],
+    "expected_symbols": [
+      "SessionManager.prototype.logIn"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "Where is it checked whether a request is authenticated?",
+    "expected_files": [
+      "lib/http/request.js"
+    ],
+    "expected_symbols": [
+      "req.isAuthenticated"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "How is the logged-in user restored from the session on later requests?",
+    "expected_files": [
+      "lib/strategies/session.js"
+    ],
+    "expected_symbols": [
+      "SessionStrategy.prototype.authenticate"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "What error type is used when authentication fails?",
+    "expected_files": [
+      "lib/errors/authenticationerror.js"
+    ],
+    "expected_symbols": [
+      "AuthenticationError"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/jaredhanson/passport",
+    "sha": "217018dbc46dcd4118dd6f2c60c8d97010c587f8",
+    "question": "Which module connects the initialize and authenticate middleware to the framework?",
+    "expected_files": [
+      "lib/framework/connect.js"
+    ],
+    "expected_symbols": [
+      "initialize",
+      "authenticate"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "Where is the Express application object created?",
+    "expected_files": [
+      "lib/express.js"
+    ],
+    "expected_symbols": [
+      "createApplication"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "How does app.use add middleware?",
+    "expected_files": [
+      "lib/application.js"
+    ],
+    "expected_symbols": [
+      "app.use"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "Where is the response body sent to the client?",
+    "expected_files": [
+      "lib/response.js"
+    ],
+    "expected_symbols": [
+      "res.send"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "How does a redirect response work?",
+    "expected_files": [
+      "lib/response.js"
+    ],
+    "expected_symbols": [
+      "res.redirect"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "Where is the client IP address worked out from a request?",
+    "expected_files": [
+      "lib/request.js"
+    ],
+    "expected_symbols": [
+      "ip"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "How is a view template found on disk and rendered?",
+    "expected_files": [
+      "lib/view.js"
+    ],
+    "expected_symbols": [
+      "View.prototype.lookup",
+      "View.prototype.render"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "Where is the trust proxy setting turned into a function?",
+    "expected_files": [
+      "lib/utils.js"
+    ],
+    "expected_symbols": [
+      "compileTrust"
+    ]
+  },
+  {
+    "repo_url": "https://github.com/expressjs/express",
+    "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "question": "Which local modules does the application module depend on?",
+    "expected_files": [
+      "lib/application.js"
+    ],
+    "expected_symbols": [
+      "app.init"
+    ]
+  }
+]
