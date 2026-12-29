@@ -1,0 +1,1926 @@
+{
+  "Where is a signature verified?": {
+    "answer": "1. The low\u2011level verification is performed by the `SigningAlgorithm.verify_signature` method, which compares the provided signature with the expected one using `hmac.compare_digest`. (src/itsdangerous/signer.py:24-28)\n2. Higher\u2011level verification occurs in `Signer.verify_signature`, which decodes the signature, derives the key for each secret, and calls the algorithm\u2019s `verify_signature` to check the signature. (src/itsdangerous/signer.py:227-242)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/itsdangerous/signer.py::SigningAlgorithm.verify_signature:24",
+        "file_path": "src/itsdangerous/signer.py",
+        "start_line": 24,
+        "end_line": 28,
+        "symbol_name": "SigningAlgorithm.verify_signature",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def verify_signature(self, key: bytes, value: bytes, sig: bytes) -> bool:\n        \"\"\"Verifies the given signature matches the expected\n        signature.\n        \"\"\"\n        return hmac.compare_digest(sig, self.get_signature(key, value))",
+        "imports": "collections.abc,hashlib,hmac,typing,.encoding,.exc"
+      },
+      {
+        "id": "src/itsdangerous/signer.py::Signer.verify_signature:227",
+        "file_path": "src/itsdangerous/signer.py",
+        "start_line": 227,
+        "end_line": 242,
+        "symbol_name": "Signer.verify_signature",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def verify_signature(self, value: str | bytes, sig: str | bytes) -> bool:\n        \"\"\"Verifies the signature for the given value.\"\"\"\n        try:\n            sig = base64_decode(sig)\n        except Exception:\n            return False\n\n        value = want_bytes(value)\n\n        for secret_key in reversed(self.secret_keys):\n            key = self.derive_key(secret_key)\n\n            if self.algorithm.verify_signature(key, value, sig):\n                return True\n\n        return False",
+        "imports": "collections.abc,hashlib,hmac,typing,.encoding,.exc"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The low\u2011level verification is performed by the `SigningAlgorithm.verify_signature` method, which compares the provided signature with the expected one using `hmac.compare_digest`.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "return hmac.compare_digest(sig, self.get_signature(key, value))",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "start_line": 24,
+            "end_line": 28
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "Higher\u2011level verification occurs in `Signer.verify_signature`, which decodes the signature, derives the key for each secret, and calls the algorithm\u2019s `verify_signature` to check the signature.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "if self.algorithm.verify_signature(key, value, sig):\n                return True",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "start_line": 227,
+            "end_line": 242
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 1.06,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.02,
+        "output_chars": 450,
+        "summary": "12 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 2.4,
+        "output_chars": 6670,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.95,
+        "output_chars": 848,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.02,
+        "output_chars": 959,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How is the signing key derived from the secret key and salt?": {
+    "answer": "1. If no explicit secret_key is provided, the method uses the newest secret key from the stored list. (src/itsdangerous/signer.py:182-213)\n2. When the key_derivation setting is \"concat\", the signing key is the digest of the concatenation of the salt and the secret key. (src/itsdangerous/signer.py:182-213)\n3. When key_derivation is \"django-concat\", the signing key is the digest of the salt, the literal string \"signer\", and the secret key concatenated together. (src/itsdangerous/signer.py:182-213)\n4. When key_derivation is \"hmac\", an HMAC object is created with the secret key and the configured digest method, the salt is fed into it, and the resulting HMAC digest is used as the signing key. (src/itsdangerous/signer.py:182-213)\n5. If key_derivation is set to \"none\", the signing key is simply the raw secret key without any transformation. (src/itsdangerous/signer.py:182-213)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/itsdangerous/signer.py::Signer.derive_key:182",
+        "file_path": "src/itsdangerous/signer.py",
+        "start_line": 182,
+        "end_line": 213,
+        "symbol_name": "Signer.derive_key",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def derive_key(self, secret_key: str | bytes | None = None) -> bytes:\n        \"\"\"This method is called to derive the key. The default key\n        derivation choices can be overridden here. Key derivation is not\n        intended to be used as a security method to make a complex key\n        out of a short password. Instead you should use large random\n        secret keys.\n\n        :param secret_key: A specific secret key to derive from.\n            Defaults to the last item in :attr:`secret_keys`.\n\n        .. versionchanged:: 2.0\n            Added the ``secret_key`` parameter.\n        \"\"\"\n        if secret_key is None:\n            secret_key = self.secret_keys[-1]\n        else:\n            secret_key = want_bytes(secret_key)\n\n        if self.key_derivation == \"concat\":\n            return t.cast(bytes, self.digest_method(self.salt + secret_key).digest())\n        elif self.key_derivation == \"django-concat\":\n            return t.cast(\n                bytes, self.digest_method(self.salt + b\"signer\" + secret_key).digest()\n            )\n        elif self.key_derivation == \"hmac\":\n            mac = hmac.new(secret_key, digestmod=self.digest_method)\n            mac.update(self.salt)\n            return mac.digest()\n        elif self.key_derivation == \"none\":\n            return secret_key\n        else:\n            raise TypeError(\"Unknown key derivation method\")",
+        "imports": "collections.abc,hashlib,hmac,typing,.encoding,.exc"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "If no explicit secret_key is provided, the method uses the newest secret key from the stored list.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "if secret_key is None:\n            secret_key = self.secret_keys[-1]",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "start_line": 182,
+            "end_line": 213
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "When the key_derivation setting is \"concat\", the signing key is the digest of the concatenation of the salt and the secret key.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "return t.cast(bytes, self.digest_method(self.salt + secret_key).digest())",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "start_line": 182,
+            "end_line": 213
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "When key_derivation is \"django-concat\", the signing key is the digest of the salt, the literal string \"signer\", and the secret key concatenated together.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "return t.cast(\n                bytes, self.digest_method(self.salt + b\"signer\" + secret_key).digest()\n            )",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "start_line": 182,
+            "end_line": 213
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "When key_derivation is \"hmac\", an HMAC object is created with the secret key and the configured digest method, the salt is fed into it, and the resulting HMAC digest is used as the signing key.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "mac = hmac.new(secret_key, digestmod=self.digest_method)\n            mac.update(self.salt)\n            return mac.digest()",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "start_line": 182,
+            "end_line": 213
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If key_derivation is set to \"none\", the signing key is simply the raw secret key without any transformation.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "return secret_key",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "start_line": 182,
+            "end_line": 213
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 1.1,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 362,
+        "summary": "10 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.22,
+        "output_chars": 11233,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.53,
+        "output_chars": 1863,
+        "summary": "5 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.96,
+        "output_chars": 2043,
+        "summary": "5 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is an expired signature detected?": {
+    "answer": "1. When a signed value is unsign\u2011ed, the TimestampSigner checks the timestamp against the optional max_age and raises SignatureExpired if the age exceeds the limit. (src/itsdangerous/timed.py:22-167)\n2. The TimedSerializer.loads method calls signer.unsign with return_timestamp=True, so the SignatureExpired exception propagates out of the loop without trying other signers. (src/itsdangerous/timed.py:185-220)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/itsdangerous/timed.py::TimestampSigner:22",
+        "file_path": "src/itsdangerous/timed.py",
+        "start_line": 22,
+        "end_line": 167,
+        "symbol_name": "TimestampSigner",
+        "symbol_type": "class",
+        "language": "python",
+        "code": "class TimestampSigner(Signer):\n    \"\"\"Works like the regular :class:`.Signer` but also records the time\n    of the signing and can be used to expire signatures. The\n    :meth:`unsign` method can raise :exc:`.SignatureExpired` if the\n    unsigning failed because the signature is expired.\n    \"\"\"\n\n    def get_timestamp(self) -> int:\n        \"\"\"Returns the current timestamp. The function must return an\n        integer.\n        \"\"\"\n        return int(time.time())\n\n    def timestamp_to_datetime(self, ts: int) -> datetime:\n        \"\"\"Convert the timestamp from :meth:`get_timestamp` into an\n        aware :class`datetime.datetime` in UTC.\n\n        .. versionchanged:: 2.0\n            The timestamp is returned as a timezone-aware ``datetime``\n            in UTC rather than a naive ``datetime`` assumed to be UTC.\n        \"\"\"\n        return datetime.fromtimestamp(ts, tz=timezone.utc)\n\n    def sign(self, value: str | bytes) -> bytes:\n        \"\"\"Signs the given string and also attaches time information.\"\"\"\n        value = want_bytes(value)\n        timestamp = base64_encode(int_to_bytes(self.get_timestamp()))\n        sep = want_bytes(self.sep)\n        value = value + sep + timestamp\n        return value + sep + self.get_signature(value)\n\n    # Ignore overlapping signatures check, return_timestamp is the only\n    # parameter that affects the return type.\n\n    @t.overload\n    def unsign(  # pyright: ignore\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: t.Literal[False] = False,\n    ) -> bytes: ...\n\n    @t.overload\n    def unsign(\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: t.Literal[True] = True,\n    ) -> tuple[bytes, datetime]: ...\n\n    def unsign(\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n    ) -> tuple[bytes, datetime] | bytes:\n        \"\"\"Works like the regular :meth:`.Signer.unsign` but can also\n        validate the time. See the base docstring of the class for\n        the general behavior. If ``return_timestamp`` is ``True`` the\n        timestamp of the signature will be returned as an aware\n        :class:`datetime.datetime` object in UTC.\n\n        .. versionchanged:: 2.0\n            The timestamp is returned as a timezone-aware ``datetime``\n            in UTC rather than a naive ``datetime`` assumed to be UTC.\n        \"\"\"\n        try:\n            result = super().unsign(signed_value)\n            sig_error = None\n        except BadSignature as e:\n            sig_error = e\n            result = e.payload or b\"\"\n\n        sep = want_bytes(self.sep)\n\n        # If there is no timestamp in the result there is something\n        # seriously wrong. In case there was a signature error, we raise\n        # that one directly, otherwise we have a weird situation in\n        # which we shouldn't have come except someone uses a time-based\n        # serializer on non-timestamp data, so catch that.\n        if sep not in result:\n            if sig_error:\n                raise sig_error\n\n            raise BadTimeSignature(\"timestamp missing\", payload=result)\n\n        value, ts_bytes = result.rsplit(sep, 1)\n        ts_int: int | None = None\n        ts_dt: datetime | None = None\n\n        try:\n            ts_int = bytes_to_int(base64_decode(ts_bytes))\n        except Exception:\n            pass\n\n        # Signature is *not* okay. Raise a proper error now that we have\n        # split the value and the timestamp.\n        if sig_error is not None:\n            if ts_int is not None:\n                try:\n                    ts_dt = self.timestamp_to_datetime(ts_int)\n                except (ValueError, OSError, OverflowError) as exc:\n                    # Windows raises OSError\n                    # 32-bit raises OverflowError\n                    raise BadTimeSignature(\n                        \"Malformed timestamp\", payload=value\n                    ) from exc\n\n            raise BadTimeSignature(str(sig_error), payload=value, date_signed=ts_dt)\n\n        # Signature was okay but the timestamp is actually not there or\n        # malformed. Should not happen, but we handle it anyway.\n        if ts_int is None:\n            raise BadTimeSignature(\"Malformed timestamp\", payload=value)\n\n        # Check timestamp is not older than max_age\n        if max_age is not None:\n            age = self.get_timestamp() - ts_int\n\n            if age > max_age:\n                raise SignatureExpired(\n                    f\"Signature age {age} > {max_age} seconds\",\n                    payload=value,\n                    date_signed=self.timestamp_to_datetime(ts_int),\n                )\n\n            if age < 0:\n                raise SignatureExpired(\n                    f\"Signature age {age} < 0 seconds\",\n                    payload=value,\n                    date_signed=self.timestamp_to_datetime(ts_int),\n                )\n\n        if return_timestamp:\n            return value, self.timestamp_to_datetime(ts_int)\n\n        return value\n\n    def validate(self, signed_value: str | bytes, max_age: int | None = None) -> bool:\n        \"\"\"Only validates the given signed value. Returns ``True`` if\n        the signature exists and is valid.\"\"\"\n        try:\n            self.unsign(signed_value, max_age=max_age)\n            return True\n        except BadSignature:\n            return False",
+        "imports": "collections.abc,time,typing,datetime,.encoding,.exc,.serializer,.signer"
+      },
+      {
+        "id": "src/itsdangerous/timed.py::TimedSerializer.loads:185",
+        "file_path": "src/itsdangerous/timed.py",
+        "start_line": 185,
+        "end_line": 220,
+        "symbol_name": "TimedSerializer.loads",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def loads(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n        salt: str | bytes | None = None,\n    ) -> t.Any:\n        \"\"\"Reverse of :meth:`dumps`, raises :exc:`.BadSignature` if the\n        signature validation fails. If a ``max_age`` is provided it will\n        ensure the signature is not older than that time in seconds. In\n        case the signature is outdated, :exc:`.SignatureExpired` is\n        raised. All arguments are forwarded to the signer's\n        :meth:`~TimestampSigner.unsign` method.\n        \"\"\"\n        s = want_bytes(s)\n        last_exception = None\n\n        for signer in self.iter_unsigners(salt):\n            try:\n                base64d, timestamp = signer.unsign(\n                    s, max_age=max_age, return_timestamp=True\n                )\n                payload = self.load_payload(base64d)\n\n                if return_timestamp:\n                    return payload, timestamp\n\n                return payload\n            except SignatureExpired:\n                # The signature was unsigned successfully but was\n                # expired. Do not try the next signer.\n                raise\n            except BadSignature as err:\n                last_exception = err\n\n        raise t.cast(BadSignature, last_exception)",
+        "imports": "collections.abc,time,typing,datetime,.encoding,.exc,.serializer,.signer"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When a signed value is unsign\u2011ed, the TimestampSigner checks the timestamp against the optional max_age and raises SignatureExpired if the age exceeds the limit.",
+        "chunk_labels": [
+          "C5"
+        ],
+        "evidence": "raise SignatureExpired(\n                    f\"Signature age {age} > {max_age} seconds\",\n                    payload=value,\n                    date_signed=self.timestamp_to_datetime(ts_int),\n                )",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "start_line": 22,
+            "end_line": 167
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The TimedSerializer.loads method calls signer.unsign with return_timestamp=True, so the SignatureExpired exception propagates out of the loop without trying other signers.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "except SignatureExpired:\n                # The signature was unsigned successfully but was\n                # expired. Do not try the next signer.\n                raise",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "start_line": 185,
+            "end_line": 220
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.95,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 450,
+        "summary": "12 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.14,
+        "output_chars": 17482,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.21,
+        "output_chars": 1037,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.03,
+        "output_chars": 1148,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How is a payload compressed to make a URL-safe token?": {
+    "answer": "1. The object is first serialized to JSON bytes using the parent serializer. (src/itsdangerous/url_safe.py:55-69)\n2. The (possibly compressed) bytes are then base64\u2011url\u2011encoded to produce a URL\u2011safe representation. (src/itsdangerous/url_safe.py:55-69; src/itsdangerous/encoding.py:20-25)\n3. If compression was applied, a leading dot character is prefixed to the base64 string to signal that decompression is required on load. (src/itsdangerous/url_safe.py:55-69)\n\n1 item(s) could not be verified against the code and were left out.",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/itsdangerous/url_safe.py::URLSafeSerializerMixin.dump_payload:55",
+        "file_path": "src/itsdangerous/url_safe.py",
+        "start_line": 55,
+        "end_line": 69,
+        "symbol_name": "URLSafeSerializerMixin.dump_payload",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def dump_payload(self, obj: t.Any) -> bytes:\n        json = super().dump_payload(obj)\n        is_compressed = False\n        compressed = zlib.compress(json)\n\n        if len(compressed) < (len(json) - 1):\n            json = compressed\n            is_compressed = True\n\n        base64d = base64_encode(json)\n\n        if is_compressed:\n            base64d = b\".\" + base64d\n\n        return base64d",
+        "imports": "typing,zlib,._json,.encoding,.exc,.serializer,.timed"
+      },
+      {
+        "id": "src/itsdangerous/encoding.py::base64_encode:20",
+        "file_path": "src/itsdangerous/encoding.py",
+        "start_line": 20,
+        "end_line": 25,
+        "symbol_name": "base64_encode",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def base64_encode(string: str | bytes) -> bytes:\n    \"\"\"Base64 encode a string of bytes or text. The resulting bytes are\n    safe to use in URLs.\n    \"\"\"\n    string = want_bytes(string)\n    return base64.urlsafe_b64encode(string).rstrip(b\"=\")",
+        "imports": "base64,string,struct,typing,.exc"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The object is first serialized to JSON bytes using the parent serializer.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "json = super().dump_payload(obj)",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/url_safe.py",
+            "start_line": 55,
+            "end_line": 69
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The (possibly compressed) bytes are then base64\u2011url\u2011encoded to produce a URL\u2011safe representation.",
+        "chunk_labels": [
+          "C2",
+          "C7"
+        ],
+        "evidence": "base64d = base64_encode(json)",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/url_safe.py",
+            "start_line": 55,
+            "end_line": 69
+          },
+          {
+            "file_path": "src/itsdangerous/encoding.py",
+            "start_line": 20,
+            "end_line": 25
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If compression was applied, a leading dot character is prefixed to the base64 string to signal that decompression is required on load.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "if is_compressed:\n    base64d = b\".\" + base64d",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/url_safe.py",
+            "start_line": 55,
+            "end_line": 69
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [
+      {
+        "text": "The JSON bytes are compressed with zlib, and compression is used only if the compressed data is at least one byte smaller than the original.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "compressed = zlib.compress(json)\nif len(compressed) < (len(json) - 1):\n    json = compressed\n    is_compressed = True",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/url_safe.py",
+            "start_line": 55,
+            "end_line": 69
+          }
+        ],
+        "kind": "explanation",
+        "reason": "claim does not follow from the cited lines"
+      }
+    ],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.89,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 393,
+        "summary": "11 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.94,
+        "output_chars": 7161,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.89,
+        "output_chars": 1397,
+        "summary": "4 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.81,
+        "output_chars": 1608,
+        "summary": "3 verified, 1 unverified"
+      }
+    ]
+  },
+  "Which exception is raised when a signature does not match, and where is it defined?": {
+    "answer": "1. The exception raised when a signature does not match is **BadSignature**. (src/itsdangerous/exc.py:22-33)\n\n1 item(s) could not be verified against the code and were left out.",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/itsdangerous/exc.py::BadSignature:22",
+        "file_path": "src/itsdangerous/exc.py",
+        "start_line": 22,
+        "end_line": 33,
+        "symbol_name": "BadSignature",
+        "symbol_type": "class",
+        "language": "python",
+        "code": "class BadSignature(BadData):\n    \"\"\"Raised if a signature does not match.\"\"\"\n\n    def __init__(self, message: str, payload: t.Any | None = None):\n        super().__init__(message)\n\n        #: The payload that failed the signature test. In some\n        #: situations you might still want to inspect this, even if\n        #: you know it was tampered with.\n        #:\n        #: .. versionadded:: 0.14\n        self.payload: t.Any | None = payload",
+        "imports": "typing,datetime"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The exception raised when a signature does not match is **BadSignature**.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "class BadSignature(BadData):",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/exc.py",
+            "start_line": 22,
+            "end_line": 33
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [
+      {
+        "text": "It is defined in the file **src/itsdangerous/exc.py** within the **BadSignature** class.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "class BadSignature(BadData):",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/exc.py",
+            "start_line": 22,
+            "end_line": 33
+          }
+        ],
+        "kind": "explanation",
+        "reason": "claim does not follow from the cited lines"
+      }
+    ],
+    "retries": 2,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.82,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.0,
+        "output_chars": 450,
+        "summary": "12 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.03,
+        "output_chars": 7691,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.08,
+        "output_chars": 492,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.81,
+        "output_chars": 656,
+        "summary": "1 verified, 1 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.1,
+        "output_chars": 8813,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.98,
+        "output_chars": 526,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 3.86,
+        "output_chars": 690,
+        "summary": "1 verified, 1 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.08,
+        "output_chars": 8813,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.0,
+        "output_chars": 526,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.0,
+        "output_chars": 691,
+        "summary": "1 verified, 1 unverified"
+      }
+    ]
+  },
+  "How are bytes base64 encoded and decoded?": {
+    "answer": "1. To base64\u2011encode bytes, the function first ensures the input is bytes with want_bytes and then calls urlsafe_b64encode, stripping any trailing '=' padding. (src/itsdangerous/encoding.py:20-25)\n2. To base64\u2011decode bytes, the function converts the input to bytes, pads it to a multiple of four with '=', and then uses urlsafe_b64decode, raising BadData on failure. (src/itsdangerous/encoding.py:28-38)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/itsdangerous/encoding.py::base64_encode:20",
+        "file_path": "src/itsdangerous/encoding.py",
+        "start_line": 20,
+        "end_line": 25,
+        "symbol_name": "base64_encode",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def base64_encode(string: str | bytes) -> bytes:\n    \"\"\"Base64 encode a string of bytes or text. The resulting bytes are\n    safe to use in URLs.\n    \"\"\"\n    string = want_bytes(string)\n    return base64.urlsafe_b64encode(string).rstrip(b\"=\")",
+        "imports": "base64,string,struct,typing,.exc"
+      },
+      {
+        "id": "src/itsdangerous/encoding.py::base64_decode:28",
+        "file_path": "src/itsdangerous/encoding.py",
+        "start_line": 28,
+        "end_line": 38,
+        "symbol_name": "base64_decode",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def base64_decode(string: str | bytes) -> bytes:\n    \"\"\"Base64 decode a URL-safe string of bytes or text. The result is\n    bytes.\n    \"\"\"\n    string = want_bytes(string, encoding=\"ascii\", errors=\"ignore\")\n    string += b\"=\" * (-len(string) % 4)\n\n    try:\n        return base64.urlsafe_b64decode(string)\n    except (TypeError, ValueError) as e:\n        raise BadData(\"Invalid base64-encoded data\") from e",
+        "imports": "base64,string,struct,typing,.exc"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "To base64\u2011encode bytes, the function first ensures the input is bytes with want_bytes and then calls urlsafe_b64encode, stripping any trailing '=' padding.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "return base64.urlsafe_b64encode(string).rstrip(b\"=\")",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/encoding.py",
+            "start_line": 20,
+            "end_line": 25
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "To base64\u2011decode bytes, the function converts the input to bytes, pads it to a multiple of four with '=', and then uses urlsafe_b64decode, raising BadData on failure.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "return base64.urlsafe_b64decode(string)",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/encoding.py",
+            "start_line": 28,
+            "end_line": 38
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 1.01,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.0,
+        "output_chars": 277,
+        "summary": "8 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.48,
+        "output_chars": 7779,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.96,
+        "output_chars": 743,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.77,
+        "output_chars": 854,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How does the serializer try older keys or fallback signers when loading data?": {
+    "answer": "1. When a Serializer is created it stores all provided secret keys in a list ordered from oldest to newest. (src/itsdangerous/serializer.py:190-234)\n2. For each fallback signer it loops over the stored `secret_keys`, yielding a signer for every older key, so all previous keys are tried. (src/itsdangerous/serializer.py:287-307)\n3. The `loads` method calls `iter_unsigners` and attempts to unsign the payload with each signer in turn, catching `BadSignature` and moving to the next signer. (src/itsdangerous/serializer.py:328-343)\n\n1 item(s) could not be verified against the code and were left out.",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/itsdangerous/serializer.py::Serializer.__init__:190",
+        "file_path": "src/itsdangerous/serializer.py",
+        "start_line": 190,
+        "end_line": 234,
+        "symbol_name": "Serializer.__init__",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        serializer: t.Any | None = None,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ):\n        #: The list of secret keys to try for verifying signatures, from\n        #: oldest to newest. The newest (last) key is used for signing.\n        #:\n        #: This allows a key rotation system to keep a list of allowed\n        #: keys and remove expired ones.\n        self.secret_keys: list[bytes] = _make_keys_list(secret_key)\n\n        if salt is not None:\n            salt = want_bytes(salt)\n            # if salt is None then the signer's default is used\n\n        self.salt = salt\n\n        if serializer is None:\n            serializer = self.default_serializer\n\n        self.serializer: _PDataSerializer[_TSerialized] = serializer\n        self.is_text_serializer: bool = is_text_serializer(serializer)\n\n        if signer is None:\n            signer = self.default_signer\n\n        self.signer: type[Signer] = signer\n        self.signer_kwargs: dict[str, t.Any] = signer_kwargs or {}\n\n        if fallback_signers is None:\n            fallback_signers = list(self.default_fallback_signers)\n\n        self.fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ] = fallback_signers\n        self.serializer_kwargs: dict[str, t.Any] = serializer_kwargs or {}",
+        "imports": "collections.abc,json,typing,.encoding,.exc,.signer,typing_extensions"
+      },
+      {
+        "id": "src/itsdangerous/serializer.py::Serializer.iter_unsigners:287",
+        "file_path": "src/itsdangerous/serializer.py",
+        "start_line": 287,
+        "end_line": 307,
+        "symbol_name": "Serializer.iter_unsigners",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def iter_unsigners(self, salt: str | bytes | None = None) -> cabc.Iterator[Signer]:\n        \"\"\"Iterates over all signers to be tried for unsigning. Starts\n        with the configured signer, then constructs each signer\n        specified in ``fallback_signers``.\n        \"\"\"\n        if salt is None:\n            salt = self.salt\n\n        yield self.make_signer(salt)\n\n        for fallback in self.fallback_signers:\n            if isinstance(fallback, dict):\n                kwargs = fallback\n                fallback = self.signer\n            elif isinstance(fallback, tuple):\n                fallback, kwargs = fallback\n            else:\n                kwargs = self.signer_kwargs\n\n            for secret_key in self.secret_keys:\n                yield fallback(secret_key, salt=salt, **kwargs)",
+        "imports": "collections.abc,json,typing,.encoding,.exc,.signer,typing_extensions"
+      },
+      {
+        "id": "src/itsdangerous/serializer.py::Serializer.loads:328",
+        "file_path": "src/itsdangerous/serializer.py",
+        "start_line": 328,
+        "end_line": 343,
+        "symbol_name": "Serializer.loads",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def loads(\n        self, s: str | bytes, salt: str | bytes | None = None, **kwargs: t.Any\n    ) -> t.Any:\n        \"\"\"Reverse of :meth:`dumps`. Raises :exc:`.BadSignature` if the\n        signature validation fails.\n        \"\"\"\n        s = want_bytes(s)\n        last_exception = None\n\n        for signer in self.iter_unsigners(salt):\n            try:\n                return self.load_payload(signer.unsign(s))\n            except BadSignature as err:\n                last_exception = err\n\n        raise t.cast(BadSignature, last_exception)",
+        "imports": "collections.abc,json,typing,.encoding,.exc,.signer,typing_extensions"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When a Serializer is created it stores all provided secret keys in a list ordered from oldest to newest.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "self.secret_keys: list[bytes] = _make_keys_list(secret_key)",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/serializer.py",
+            "start_line": 190,
+            "end_line": 234
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "For each fallback signer it loops over the stored `secret_keys`, yielding a signer for every older key, so all previous keys are tried.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "for secret_key in self.secret_keys:\n    yield fallback(secret_key, salt=salt, **kwargs)",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/serializer.py",
+            "start_line": 287,
+            "end_line": 307
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The `loads` method calls `iter_unsigners` and attempts to unsign the payload with each signer in turn, catching `BadSignature` and moving to the next signer.",
+        "chunk_labels": [
+          "C8"
+        ],
+        "evidence": "for signer in self.iter_unsigners(salt):\n    try:\n        return self.load_payload(signer.unsign(s))\n    except BadSignature as err:\n        last_exception = err",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/serializer.py",
+            "start_line": 328,
+            "end_line": 343
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [
+      {
+        "text": "The method `iter_unsigners` yields a signer for the current secret key first, then iterates over each fallback signer configuration.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "yield self.make_signer(salt)\n\nfor fallback in self.fallback_signers:\n    ...\n    for secret_key in self.secret_keys:\n        yield fallback(secret_key, salt=salt, **kwargs)",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/serializer.py",
+            "start_line": 287,
+            "end_line": 307
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      }
+    ],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.56,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 450,
+        "summary": "12 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.95,
+        "output_chars": 11907,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.19,
+        "output_chars": 1654,
+        "summary": "4 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.22,
+        "output_chars": 1860,
+        "summary": "3 verified, 1 unverified"
+      }
+    ]
+  },
+  "Which module does the timed serializer import its base serializer class from?": {
+    "answer": "1. The timed serializer imports its base serializer class from the serializer module. (src/itsdangerous/timed.py:1-21)",
+    "task_type": "dependency",
+    "citations": [
+      {
+        "id": "src/itsdangerous/timed.py::<module>:1",
+        "file_path": "src/itsdangerous/timed.py",
+        "start_line": 1,
+        "end_line": 21,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "python",
+        "code": "from __future__ import annotations\n\nimport collections.abc as cabc\nimport time\nimport typing as t\nfrom datetime import datetime\nfrom datetime import timezone\n\nfrom .encoding import base64_decode\nfrom .encoding import base64_encode\nfrom .encoding import bytes_to_int\nfrom .encoding import int_to_bytes\nfrom .encoding import want_bytes\nfrom .exc import BadSignature\nfrom .exc import BadTimeSignature\nfrom .exc import SignatureExpired\nfrom .serializer import _TSerialized\nfrom .serializer import Serializer\nfrom .signer import Signer\n\n",
+        "imports": "collections.abc,time,typing,datetime,.encoding,.exc,.serializer,.signer"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The timed serializer imports its base serializer class from the serializer module.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "from .serializer import Serializer",
+        "references": [
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "start_line": 1,
+            "end_line": 21
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.91,
+        "output_chars": 27,
+        "summary": "task type: dependency"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 449,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.05,
+        "output_chars": 8306,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 2.26,
+        "output_chars": 280,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.79,
+        "output_chars": 368,
+        "summary": "1 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where are command line arguments parsed into options and arguments?": {
+    "answer": "1. The command line arguments are first handed to the command's\u202fparse_args method. (src/click/core.py:1382-1383)\n2. parse_args delegates to the internal\u202f_parse_args implementation, which performs the full token scan and separates options from positional arguments. (src/click/core.py:1385-1446)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/click/core.py::Command.parse_args:1382",
+        "file_path": "src/click/core.py",
+        "start_line": 1382,
+        "end_line": 1383,
+        "symbol_name": "Command.parse_args",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def parse_args(self, ctx: Context, args: list[str]) -> list[str]:\n        return self._parse_args(ctx, args)",
+        "imports": "collections.abc,enum,errno,inspect,os,sys,typing,abc,collections,contextlib,dataclasses,functools,gettext,itertools,types,.,._base_utils,._utils,.exceptions,.formatting,.globals,.termui,.utils,.shell_completion,warnings,.decorators,click.shell_completion,keyword"
+      },
+      {
+        "id": "src/click/core.py::Command._parse_args:1385",
+        "file_path": "src/click/core.py",
+        "start_line": 1385,
+        "end_line": 1446,
+        "symbol_name": "Command._parse_args",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def _parse_args(self, ctx: Context, args: list[str]) -> list[str]:\n        if not args and self.no_args_is_help and not ctx.resilient_parsing:\n            raise NoArgsIsHelpError(ctx)\n\n        token_normalize_func = ctx.token_normalize_func\n\n        def normalize(name: str) -> str:\n            if token_normalize_func is None:\n                return name\n\n            prefix, name = _split_opt(name)\n            return f\"{prefix}{token_normalize_func(name)}\"\n\n        params = self.get_params(ctx)\n        tables = self._build_opt_tables(params, normalize)\n\n        # Map parameter names to collected values.\n        values: defaultdict[str, list[t.Any]] = defaultdict(list)\n        # Track what order parameters were seen.\n        param_order: list[Parameter] = []\n        # After mapping arguments to values, any extra values will still be here.\n        rest: list[str] = []\n\n        try:\n            self._scan_tokens(ctx, args, tables, normalize, values, param_order, rest)\n            self._assign_args(ctx, tables.arg_params, rest, values, param_order)\n        except UsageError:\n            if not ctx.resilient_parsing:\n                raise\n\n        args = rest\n        # Only a multiple option keeps every occurrence, others use the last one.\n        opts = {\n            param.name: v if param.multiple else v[-1]\n            for param in params\n            if (v := values.get(param.name))\n        }\n\n        for param in iter_params_for_processing(param_order, params):\n            args = param.handle_parse_result(ctx, opts, args)[1]\n\n        # We now have all parameters' values into `ctx.params`, but the data may contain\n        # the `UNSET` sentinel.\n        # Convert `UNSET` to `None` to ensure that the user doesn't see `UNSET`.\n        #\n        # Waiting until after the initial parse to convert allows us to treat `UNSET`\n        # more like a missing value when multiple params use the same name.\n        for name, value in ctx.params.items():\n            if value is UNSET:\n                ctx.params[name] = None\n\n        if args and not ctx.allow_extra_args and not ctx.resilient_parsing:\n            message = ngettext(\n                \"Got unexpected extra argument ({args})\",\n                \"Got unexpected extra arguments ({args})\",\n                len(args),\n            ).format(args=\" \".join(args))\n            raise BadArgumentUsage(message, ctx=ctx)\n\n        ctx.args = args\n        ctx._opt_prefixes.update(tables.opt_prefixes)\n        return args",
+        "imports": "collections.abc,enum,errno,inspect,os,sys,typing,abc,collections,contextlib,dataclasses,functools,gettext,itertools,types,.,._base_utils,._utils,.exceptions,.formatting,.globals,.termui,.utils,.shell_completion,warnings,.decorators,click.shell_completion,keyword"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The command line arguments are first handed to the command's\u202fparse_args method.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "def parse_args(self, ctx: Context, args: list[str]) -> list[str]:",
+        "references": [
+          {
+            "file_path": "src/click/core.py",
+            "start_line": 1382,
+            "end_line": 1383
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "parse_args delegates to the internal\u202f_parse_args implementation, which performs the full token scan and separates options from positional arguments.",
+        "chunk_labels": [
+          "C7"
+        ],
+        "evidence": "def _parse_args(self, ctx: Context, args: list[str]) -> list[str]:",
+        "references": [
+          {
+            "file_path": "src/click/core.py",
+            "start_line": 1385,
+            "end_line": 1446
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 1,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.84,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.13,
+        "output_chars": 454,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 2.23,
+        "output_chars": 21631,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.28,
+        "output_chars": 874,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.92,
+        "output_chars": 1033,
+        "summary": "1 verified, 1 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.35,
+        "output_chars": 22772,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 8.35,
+        "output_chars": 673,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 5.92,
+        "output_chars": 784,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How is the echo function that prints output implemented?": {
+    "answer": "1. The function first determines which file object to write to, defaulting to stdout or stderr based on the `err` flag. (src/click/utils.py:233-327)\n2. It then normalises the message into a string or bytes, handling `None` as an empty string and converting other objects with `str()`. (src/click/utils.py:233-327)\n3. If `nl` is true, a newline character is appended, using `\"\\n\"` for strings and `b\"\\n\"` for bytes. (src/click/utils.py:233-327)\n4. When the output is bytes, the function finds a binary writer for the target file and writes the bytes directly, flushing both streams afterwards. (src/click/utils.py:233-327)\n5. For text output, it optionally strips ANSI codes if the file is not an interactive terminal, then writes the final string and flushes the file. (src/click/utils.py:233-327)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/click/utils.py::echo:233",
+        "file_path": "src/click/utils.py",
+        "start_line": 233,
+        "end_line": 327,
+        "symbol_name": "echo",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def echo(\n    message: object = None,\n    file: t.IO[t.Any] | None = None,\n    nl: bool = True,\n    err: bool = False,\n    color: bool | None = None,\n) -> None:\n    \"\"\"Print a message and newline to stdout or a file. This should be\n    used instead of :func:`print` because it provides better support\n    for different data, files, and environments.\n\n    Compared to :func:`print`, this does the following:\n\n    -   Ensures that the output encoding is not misconfigured on Linux.\n    -   Supports Unicode in the Windows console.\n    -   Supports writing to binary outputs, and supports writing bytes\n        to text outputs.\n    -   Removes ANSI color and style codes if the output does not look\n        like an interactive terminal.\n    -   Always flushes the output.\n\n    :param message: The string or bytes to output. Other objects are\n        converted to strings.\n    :param file: The file to write to. Defaults to ``stdout``.\n    :param err: Write to ``stderr`` instead of ``stdout``.\n    :param nl: Print a newline after the message. Enabled by default.\n    :param color: Force showing or hiding colors and other styles. By\n        default Click will remove color if the output does not look like\n        an interactive terminal.\n\n    .. versionchanged:: 8.5.0\n        Colorama is no longer used for color on Windows.\n\n    .. versionchanged:: 6.0\n        Support Unicode output on the Windows console. Click does not\n        modify ``sys.stdout``, so ``sys.stdout.write()`` and ``print()``\n        will still not support Unicode.\n\n    .. versionchanged:: 4.0\n        Added the ``color`` parameter.\n\n    .. versionadded:: 3.0\n        Added the ``err`` parameter.\n\n    .. versionchanged:: 2.0\n        Support colors on Windows if colorama is installed.\n    \"\"\"\n    if file is None:\n        if err:\n            file = _default_text_stderr()\n        else:\n            file = _default_text_stdout()\n\n        # There are no standard streams attached to write to. For example,\n        # pythonw on Windows.\n        if file is None:\n            return\n\n    match message:\n        case str() | bytes() | bytearray():\n            out = message\n        case None:\n            out = \"\"\n        case _:\n            out = str(message)\n\n    if nl:\n        if isinstance(out, str):\n            out += \"\\n\"\n        else:\n            out += b\"\\n\"\n\n    if not out:\n        file.flush()\n        return\n\n    # If there is a message and the value looks like bytes, we manually\n    # need to find the binary stream and write the message in there.\n    # This is done separately so that most stream types will work as you\n    # would expect. Eg: you can write to StringIO for other cases.\n    if isinstance(out, (bytes, bytearray)):\n        binary_file = _find_binary_writer(file)\n        if binary_file is not None:\n            file.flush()\n            binary_file.write(out)\n            binary_file.flush()\n            return\n\n    # ANSI style code support. For no message or bytes, nothing happens.\n    # When outputting to a file instead of a terminal, strip codes.\n    elif should_strip_ansi(file, resolve_color_default(color)):\n        out = strip_ansi(out)\n\n    file.write(out)  # type: ignore\n    file.flush()",
+        "imports": "collections.abc,os,re,sys,typing,functools,types,._compat,.globals,textwrap,.exceptions,errno,glob"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The function first determines which file object to write to, defaulting to stdout or stderr based on the `err` flag.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "if err:\n    file = _default_text_stderr()\nelse:\n    file = _default_text_stdout()",
+        "references": [
+          {
+            "file_path": "src/click/utils.py",
+            "start_line": 233,
+            "end_line": 327
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "It then normalises the message into a string or bytes, handling `None` as an empty string and converting other objects with `str()`.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "match message:\n    case str() | bytes() | bytearray():\n        out = message\n    case None:\n        out = \"\"\n    case _:\n        out = str(message)",
+        "references": [
+          {
+            "file_path": "src/click/utils.py",
+            "start_line": 233,
+            "end_line": 327
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If `nl` is true, a newline character is appended, using `\"\\n\"` for strings and `b\"\\n\"` for bytes.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "if nl:\n    if isinstance(out, str):\n        out += \"\\n\"\n    else:\n        out += b\"\\n\"",
+        "references": [
+          {
+            "file_path": "src/click/utils.py",
+            "start_line": 233,
+            "end_line": 327
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "When the output is bytes, the function finds a binary writer for the target file and writes the bytes directly, flushing both streams afterwards.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "if isinstance(out, (bytes, bytearray)):\n    binary_file = _find_binary_writer(file)\n    if binary_file is not None:\n        file.flush()\n        binary_file.write(out)\n        binary_file.flush()\n        return",
+        "references": [
+          {
+            "file_path": "src/click/utils.py",
+            "start_line": 233,
+            "end_line": 327
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "For text output, it optionally strips ANSI codes if the file is not an interactive terminal, then writes the final string and flushes the file.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "elif should_strip_ansi(file, resolve_color_default(color)):\n    out = strip_ansi(out)\n\nfile.write(out)  # type: ignore\nfile.flush()",
+        "references": [
+          {
+            "file_path": "src/click/utils.py",
+            "start_line": 233,
+            "end_line": 327
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.74,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.09,
+        "output_chars": 565,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.9,
+        "output_chars": 11939,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.36,
+        "output_chars": 2057,
+        "summary": "5 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.14,
+        "output_chars": 2237,
+        "summary": "5 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is the user asked for yes or no confirmation?": {
+    "answer": "1. The user is prompted for a yes/no confirmation in the `confirm` function, which builds a prompt and interprets \"y\"/\"yes\" as True and \"n\"/\"no\" as False. (src/click/termui.py:289-345)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/click/termui.py::confirm:289",
+        "file_path": "src/click/termui.py",
+        "start_line": 289,
+        "end_line": 345,
+        "symbol_name": "confirm",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def confirm(\n    text: str,\n    default: bool | None = False,\n    abort: bool = False,\n    prompt_suffix: str = \": \",\n    show_default: bool = True,\n    err: bool = False,\n) -> bool:\n    \"\"\"Prompts for confirmation (yes/no question).\n\n    If the user aborts the input by sending a interrupt signal this\n    function will catch it and raise a :exc:`Abort` exception.\n\n    :param text: the question to ask.\n    :param default: The default value to use when no input is given. If\n        ``None``, repeat until input is given.\n    :param abort: if this is set to `True` a negative answer aborts the\n                  exception by raising :exc:`Abort`.\n    :param prompt_suffix: a suffix that should be added to the prompt.\n    :param show_default: shows or hides the default value in the prompt.\n    :param err: if set to true the file defaults to ``stderr`` instead of\n                ``stdout``, the same as with echo.\n\n    .. versionchanged:: 8.3.1\n        A space is no longer appended to the prompt.\n\n    .. versionchanged:: 8.0\n        Repeat until input is given if ``default`` is ``None``.\n\n    .. versionadded:: 4.0\n        Added the ``err`` parameter.\n    \"\"\"\n    prompt = _build_prompt(\n        text,\n        prompt_suffix,\n        show_default,\n        \"y/n\" if default is None else (\"Y/n\" if default else \"y/N\"),\n    )\n\n    while True:\n        try:\n            value = _readline_prompt(visible_prompt_func, prompt, err).lower().strip()\n        except (KeyboardInterrupt, EOFError):\n            raise Abort() from None\n        if value in (\"y\", \"yes\"):\n            rv = True\n        elif value in (\"n\", \"no\"):\n            rv = False\n        elif default is not None and value == \"\":\n            rv = default\n        else:\n            echo(_(\"Error: invalid input\"), err=err)\n            continue\n        break\n    if abort and not rv:\n        raise Abort()\n    return rv",
+        "imports": "collections.abc,inspect,io,itertools,os,re,sys,typing,contextlib,gettext,.,._compat,.exceptions,.globals,.types,.utils,._termui_impl,getpass"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The user is prompted for a yes/no confirmation in the `confirm` function, which builds a prompt and interprets \"y\"/\"yes\" as True and \"n\"/\"no\" as False.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "def confirm(\n    text: str,\n    default: bool | None = False,\n    abort: bool = False,\n    prompt_suffix: str = \": \",\n    show_default: bool = True,\n    err: bool = False,\n) -> bool:",
+        "references": [
+          {
+            "file_path": "src/click/termui.py",
+            "start_line": 289,
+            "end_line": 345
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.92,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.1,
+        "output_chars": 501,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.33,
+        "output_chars": 17769,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 2.16,
+        "output_chars": 511,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 19.24,
+        "output_chars": 599,
+        "summary": "1 verified, 0 unverified"
+      }
+    ]
+  },
+  "How is the progress bar drawn in the terminal?": {
+    "answer": "1. When the progress bar context is entered, the __enter__ method marks the bar as entered and immediately calls render_progress to draw the initial bar. (src/click/_termui_impl.py:115-118)\n2. render_progress first checks if the bar is hidden; if not, it builds the visual line by calling format_progress_line, adds terminal control characters, and writes the line to the output without a newline. (src/click/_termui_impl.py:250-294)\n3. format_progress_line assembles the label, the bar graphics, and optional info (percentage, position, ETA, item text) into a formatted string using the bar_template. (src/click/_termui_impl.py:223-248)\n4. During iteration, each yielded item triggers an update; after the last item, finish() is called and render_progress is invoked again to show the final state. (src/click/_termui_impl.py:349-380)\n5. When the context exits, render_finish writes the AFTER_BAR marker (typically a newline) and flushes the output, completing the drawing. (src/click/_termui_impl.py:142-154)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/click/_termui_impl.py::ProgressBar.__enter__:115",
+        "file_path": "src/click/_termui_impl.py",
+        "start_line": 115,
+        "end_line": 118,
+        "symbol_name": "ProgressBar.__enter__",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def __enter__(self) -> t.Self:\n        self.entered = True\n        self.render_progress()\n        return self",
+        "imports": "collections.abc,contextlib,math,os,shlex,sys,time,typing,gettext,io,pathlib,types,._compat,.exceptions,.utils,operator,shutil,subprocess,tempfile,urllib.parse,webbrowser,msvcrt,termios,tty"
+      },
+      {
+        "id": "src/click/_termui_impl.py::ProgressBar.render_progress:250",
+        "file_path": "src/click/_termui_impl.py",
+        "start_line": 250,
+        "end_line": 294,
+        "symbol_name": "ProgressBar.render_progress",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def render_progress(self) -> None:\n        if self.hidden:\n            return\n\n        if not self._is_atty:\n            # Only output the label once if the output is not a TTY.\n            if self._last_line != self.label:\n                self._last_line = self.label\n                echo(self.label, file=self.file, color=self.color)\n            return\n\n        buf = []\n        # Update width in case the terminal has been resized\n        if self.autowidth:\n            import shutil\n\n            old_width = self.width\n            self.width = 0\n            clutter_length = term_len(self.format_progress_line())\n            new_width = max(0, shutil.get_terminal_size().columns - clutter_length)\n            if new_width < old_width and self.max_width is not None:\n                buf.append(BEFORE_BAR)\n                buf.append(\" \" * self.max_width)\n                self.max_width = new_width\n            self.width = new_width\n\n        clear_width = self.width\n        if self.max_width is not None:\n            clear_width = self.max_width\n\n        buf.append(BEFORE_BAR)\n        line = self.format_progress_line()\n        line_len = term_len(line)\n        if self.max_width is None or self.max_width < line_len:\n            self.max_width = line_len\n\n        buf.append(line)\n        buf.append(\" \" * (clear_width - line_len))\n        line = \"\".join(buf)\n        # Render the line only if it changed.\n\n        if line != self._last_line:\n            self._last_line = line\n            echo(line, file=self.file, color=self.color, nl=False)\n            self.file.flush()",
+        "imports": "collections.abc,contextlib,math,os,shlex,sys,time,typing,gettext,io,pathlib,types,._compat,.exceptions,.utils,operator,shutil,subprocess,tempfile,urllib.parse,webbrowser,msvcrt,termios,tty"
+      },
+      {
+        "id": "src/click/_termui_impl.py::ProgressBar.format_progress_line:223",
+        "file_path": "src/click/_termui_impl.py",
+        "start_line": 223,
+        "end_line": 248,
+        "symbol_name": "ProgressBar.format_progress_line",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def format_progress_line(self) -> str:\n        show_percent = self.show_percent\n\n        info_bits = []\n        if self.length is not None and show_percent is None:\n            show_percent = not self.show_pos\n\n        if self.show_pos:\n            info_bits.append(self.format_pos())\n        if show_percent:\n            info_bits.append(self.format_pct())\n        if self.show_eta and self.eta_known and not self.finished:\n            info_bits.append(self.format_eta())\n        if self.item_show_func is not None:\n            item_info = self.item_show_func(self.current_item)\n            if item_info is not None:\n                info_bits.append(item_info)\n\n        return (\n            self.bar_template\n            % {\n                \"label\": self.label,\n                \"bar\": self.format_bar(),\n                \"info\": self.info_sep.join(info_bits),\n            }\n        ).rstrip()",
+        "imports": "collections.abc,contextlib,math,os,shlex,sys,time,typing,gettext,io,pathlib,types,._compat,.exceptions,.utils,operator,shutil,subprocess,tempfile,urllib.parse,webbrowser,msvcrt,termios,tty"
+      },
+      {
+        "id": "src/click/_termui_impl.py::ProgressBar.generator:349",
+        "file_path": "src/click/_termui_impl.py",
+        "start_line": 349,
+        "end_line": 380,
+        "symbol_name": "ProgressBar.generator",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def generator(self) -> cabc.Iterator[V]:\n        \"\"\"Return a generator which yields the items added to the bar\n        during construction, and updates the progress bar *after* the\n        yielded block returns.\n        \"\"\"\n        # WARNING: the iterator interface for `ProgressBar` relies on\n        # this and only works because this is a simple generator which\n        # doesn't create or manage additional state. If this function\n        # changes, the impact should be evaluated both against\n        # `iter(bar)` and `next(bar)`. `next()` in particular may call\n        # `self.generator()` repeatedly, and this must remain safe in\n        # order for that interface to work.\n        if not self.entered:\n            raise RuntimeError(\"You need to use progress bars in a with block.\")\n\n        if not self._is_atty:\n            yield from self.iter\n        else:\n            for rv in self.iter:\n                self.current_item = rv\n\n                # This allows show_item_func to be updated before the\n                # item is processed. Only trigger at the beginning of\n                # the update interval.\n                if self._completed_intervals == 0:\n                    self.render_progress()\n\n                yield rv\n                self.update(1)\n\n            self.finish()\n            self.render_progress()",
+        "imports": "collections.abc,contextlib,math,os,shlex,sys,time,typing,gettext,io,pathlib,types,._compat,.exceptions,.utils,operator,shutil,subprocess,tempfile,urllib.parse,webbrowser,msvcrt,termios,tty"
+      },
+      {
+        "id": "src/click/_termui_impl.py::ProgressBar.render_finish:142",
+        "file_path": "src/click/_termui_impl.py",
+        "start_line": 142,
+        "end_line": 154,
+        "symbol_name": "ProgressBar.render_finish",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def render_finish(self) -> None:\n        # Steps stay pending until they add up to update_min_steps, so a length\n        # that is not a multiple of it keeps a sub-threshold remainder that\n        # never reaches pos. Apply it so the bar settles on its true position.\n        if self._completed_intervals:\n            self.make_step(self._completed_intervals)\n            self._completed_intervals = 0\n            self.render_progress()\n\n        if self.hidden or not self._is_atty:\n            return\n        self.file.write(AFTER_BAR)\n        self.file.flush()",
+        "imports": "collections.abc,contextlib,math,os,shlex,sys,time,typing,gettext,io,pathlib,types,._compat,.exceptions,.utils,operator,shutil,subprocess,tempfile,urllib.parse,webbrowser,msvcrt,termios,tty"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When the progress bar context is entered, the __enter__ method marks the bar as entered and immediately calls render_progress to draw the initial bar.",
+        "chunk_labels": [
+          "C7"
+        ],
+        "evidence": "self.render_progress()",
+        "references": [
+          {
+            "file_path": "src/click/_termui_impl.py",
+            "start_line": 115,
+            "end_line": 118
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "render_progress first checks if the bar is hidden; if not, it builds the visual line by calling format_progress_line, adds terminal control characters, and writes the line to the output without a newline.",
+        "chunk_labels": [
+          "C6"
+        ],
+        "evidence": "echo(line, file=self.file, color=self.color, nl=False)",
+        "references": [
+          {
+            "file_path": "src/click/_termui_impl.py",
+            "start_line": 250,
+            "end_line": 294
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "format_progress_line assembles the label, the bar graphics, and optional info (percentage, position, ETA, item text) into a formatted string using the bar_template.",
+        "chunk_labels": [
+          "C8"
+        ],
+        "evidence": "return (self.bar_template % {\"label\": self.label, \"bar\": self.format_bar(), \"info\": self.info_sep.join(info_bits),}).rstrip()",
+        "references": [
+          {
+            "file_path": "src/click/_termui_impl.py",
+            "start_line": 223,
+            "end_line": 248
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "During iteration, each yielded item triggers an update; after the last item, finish() is called and render_progress is invoked again to show the final state.",
+        "chunk_labels": [
+          "C5"
+        ],
+        "evidence": "self.finish()\nself.render_progress()",
+        "references": [
+          {
+            "file_path": "src/click/_termui_impl.py",
+            "start_line": 349,
+            "end_line": 380
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "When the context exits, render_finish writes the AFTER_BAR marker (typically a newline) and flushes the output, completing the drawing.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "self.file.write(AFTER_BAR)\nself.file.flush()",
+        "references": [
+          {
+            "file_path": "src/click/_termui_impl.py",
+            "start_line": 142,
+            "end_line": 154
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.88,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.09,
+        "output_chars": 580,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.25,
+        "output_chars": 15341,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.63,
+        "output_chars": 1866,
+        "summary": "5 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.02,
+        "output_chars": 2046,
+        "summary": "5 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is a value checked against a fixed list of choices?": {
+    "answer": "1. The value is first normalized and then compared to the normalized mapping of the allowed choices. (src/click/types.py:436-458)\n2. The mapping of original choices to their normalized forms is created by iterating over the stored choices. (src/click/types.py:370-386)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/click/types.py::Choice.convert:436",
+        "file_path": "src/click/types.py",
+        "start_line": 436,
+        "end_line": 458,
+        "symbol_name": "Choice.convert",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def convert(\n        self, value: t.Any, param: Parameter | None, ctx: Context | None\n    ) -> _ValueT_co:\n        \"\"\"\n        For a given value from the parser, normalize it and find its\n        matching normalized value in the list of choices. Then return the\n        matched \"original\" choice.\n        \"\"\"\n        normed_value = self.normalize_choice(choice=value, ctx=ctx)\n        normalized_mapping = self._normalized_mapping(ctx=ctx)\n\n        try:\n            return next(\n                original\n                for original, normalized in normalized_mapping.items()\n                if normalized == normed_value\n            )\n        except StopIteration:\n            self.fail(\n                self.get_invalid_choice_message(value=value, ctx=ctx),\n                param=param,\n                ctx=ctx,\n            )",
+        "imports": "abc,collections.abc,enum,os,stat,sys,typing,uuid,datetime,gettext,._compat,.exceptions,.utils,typing_extensions,.core,.shell_completion,click.shell_completion,operator"
+      },
+      {
+        "id": "src/click/types.py::Choice._normalized_mapping:370",
+        "file_path": "src/click/types.py",
+        "start_line": 370,
+        "end_line": 386,
+        "symbol_name": "Choice._normalized_mapping",
+        "symbol_type": "method",
+        "language": "python",
+        "code": "    def _normalized_mapping(\n        self, ctx: Context | None = None\n    ) -> cabc.Mapping[_ValueT_co, str]:\n        \"\"\"\n        Returns mapping where keys are the original choices and the values are\n        the normalized values that are accepted via the command line.\n\n        This is a simple wrapper around :meth:`normalize_choice`, use that\n        instead which is supported.\n        \"\"\"\n        return {\n            choice: self.normalize_choice(\n                choice=choice,\n                ctx=ctx,\n            )\n            for choice in self.choices\n        }",
+        "imports": "abc,collections.abc,enum,os,stat,sys,typing,uuid,datetime,gettext,._compat,.exceptions,.utils,typing_extensions,.core,.shell_completion,click.shell_completion,operator"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The value is first normalized and then compared to the normalized mapping of the allowed choices.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "normed_value = self.normalize_choice(choice=value, ctx=ctx)",
+        "references": [
+          {
+            "file_path": "src/click/types.py",
+            "start_line": 436,
+            "end_line": 458
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The mapping of original choices to their normalized forms is created by iterating over the stored choices.",
+        "chunk_labels": [
+          "C6"
+        ],
+        "evidence": "return {\n            choice: self.normalize_choice(\n                choice=choice,\n                ctx=ctx,\n            )\n            for choice in self.choices\n        }",
+        "references": [
+          {
+            "file_path": "src/click/types.py",
+            "start_line": 370,
+            "end_line": 386
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 1.5,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.09,
+        "output_chars": 466,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 4.13,
+        "output_chars": 10568,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.97,
+        "output_chars": 741,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.73,
+        "output_chars": 852,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How can tests invoke a command and capture its output?": {
+    "answer": "1. The `Result` object returned by `invoke` contains the captured output in `output`, `stdout`, and `stderr` attributes. (tests/test_stream_lifecycle.py:275-287; tests/test_testing.py:401-425)\n2. You can assert on the captured text, for example checking that `stdout` and `stderr` contain the expected strings. (tests/test_testing.py:401-425)\n\n1 item(s) could not be verified against the code and were left out.",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "tests/test_stream_lifecycle.py::test_output_isolation_across_invokes:275",
+        "file_path": "tests/test_stream_lifecycle.py",
+        "start_line": 275,
+        "end_line": 287,
+        "symbol_name": "test_output_isolation_across_invokes",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def test_output_isolation_across_invokes():\n    \"\"\"Each ``invoke()`` must capture only its own output.\"\"\"\n\n    @click.command()\n    @click.argument(\"msg\")\n    def cli(msg):\n        click.echo(msg)\n\n    runner = CliRunner()\n    for word in (\"alpha\", \"beta\", \"gamma\"):\n        result = runner.invoke(cli, [word])\n        assert result.exit_code == 0\n        assert result.output.strip() == word",
+        "imports": "gc,logging,sys,threading,concurrent.futures,pytest,click,click.testing"
+      },
+      {
+        "id": "tests/test_testing.py::test_stderr:401",
+        "file_path": "tests/test_testing.py",
+        "start_line": 401,
+        "end_line": 425,
+        "symbol_name": "test_stderr",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def test_stderr():\n    @click.command()\n    def cli_stderr():\n        click.echo(\"1 - stdout\")\n        click.echo(\"2 - stderr\", err=True)\n        click.echo(\"3 - stdout\")\n        click.echo(\"4 - stderr\", err=True)\n\n    runner_mix = CliRunner()\n    result_mix = runner_mix.invoke(cli_stderr)\n\n    assert result_mix.output == \"1 - stdout\\n2 - stderr\\n3 - stdout\\n4 - stderr\\n\"\n    assert result_mix.stdout == \"1 - stdout\\n3 - stdout\\n\"\n    assert result_mix.stderr == \"2 - stderr\\n4 - stderr\\n\"\n\n    @click.command()\n    def cli_empty_stderr():\n        click.echo(\"stdout\")\n\n    runner = CliRunner()\n    result = runner.invoke(cli_empty_stderr)\n\n    assert result.output == \"stdout\\n\"\n    assert result.stdout == \"stdout\\n\"\n    assert result.stderr == \"\"",
+        "imports": "faulthandler,io,os,pdb,sys,pytest,click,click.exceptions,click.testing,tempfile,threading,logging"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The `Result` object returned by `invoke` contains the captured output in `output`, `stdout`, and `stderr` attributes.",
+        "chunk_labels": [
+          "C1",
+          "C8"
+        ],
+        "evidence": "assert result.output.strip() == word",
+        "references": [
+          {
+            "file_path": "tests/test_stream_lifecycle.py",
+            "start_line": 275,
+            "end_line": 287
+          },
+          {
+            "file_path": "tests/test_testing.py",
+            "start_line": 401,
+            "end_line": 425
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "You can assert on the captured text, for example checking that `stdout` and `stderr` contain the expected strings.",
+        "chunk_labels": [
+          "C8"
+        ],
+        "evidence": "assert result_mix.stdout == \"1 - stdout\\n3 - stdout\\n\"",
+        "references": [
+          {
+            "file_path": "tests/test_testing.py",
+            "start_line": 401,
+            "end_line": 425
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [
+      {
+        "text": "Create a `CliRunner` instance and call its `invoke` method with the Click command to run it.",
+        "chunk_labels": [
+          "C1",
+          "C8"
+        ],
+        "evidence": "runner = CliRunner()\nresult = runner.invoke(cli, [word])",
+        "references": [
+          {
+            "file_path": "tests/test_stream_lifecycle.py",
+            "start_line": 275,
+            "end_line": 287
+          },
+          {
+            "file_path": "tests/test_testing.py",
+            "start_line": 401,
+            "end_line": 425
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      }
+    ],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.9,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.07,
+        "output_chars": 500,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.98,
+        "output_chars": 9192,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.04,
+        "output_chars": 1111,
+        "summary": "3 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.76,
+        "output_chars": 1294,
+        "summary": "2 verified, 1 unverified"
+      }
+    ]
+  },
+  "How is the current context retrieved from anywhere in the program?": {
+    "answer": "1. The function `get_current_context` reads the thread\u2011local stack and returns the topmost `Context` object, allowing any code to obtain the current Click context. (src/click/globals.py:20-41)\n2. If no context is active and `silent` is False, it raises a `RuntimeError`; otherwise it returns `None`. (src/click/globals.py:20-41)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/click/globals.py::get_current_context:20",
+        "file_path": "src/click/globals.py",
+        "start_line": 20,
+        "end_line": 41,
+        "symbol_name": "get_current_context",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def get_current_context(silent: bool = False) -> Context | None:\n    \"\"\"Returns the current click context.  This can be used as a way to\n    access the current context object from anywhere.  This is a more implicit\n    alternative to the :func:`pass_context` decorator.  This function is\n    primarily useful for helpers such as :func:`echo` which might be\n    interested in changing its behavior based on the current context.\n\n    To push the current context, :meth:`Context.scope` can be used.\n\n    .. versionadded:: 5.0\n\n    :param silent: if set to `True` the return value is `None` if no context\n                   is available.  The default behavior is to raise a\n                   :exc:`RuntimeError`.\n    \"\"\"\n    try:\n        return t.cast(\"Context\", _local.stack[-1])\n    except (AttributeError, IndexError) as e:\n        if not silent:\n            raise RuntimeError(\"There is no active click context.\") from e\n\n    return None",
+        "imports": "typing,threading,.core"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The function `get_current_context` reads the thread\u2011local stack and returns the topmost `Context` object, allowing any code to obtain the current Click context.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "return t.cast(\"Context\", _local.stack[-1])",
+        "references": [
+          {
+            "file_path": "src/click/globals.py",
+            "start_line": 20,
+            "end_line": 41
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If no context is active and `silent` is False, it raises a `RuntimeError`; otherwise it returns `None`.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "raise RuntimeError(\"There is no active click context.\") from e",
+        "references": [
+          {
+            "file_path": "src/click/globals.py",
+            "start_line": 20,
+            "end_line": 41
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.58,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.09,
+        "output_chars": 455,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.09,
+        "output_chars": 6155,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.76,
+        "output_chars": 679,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.56,
+        "output_chars": 790,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How are the @command and @option decorators built?": {
+    "answer": "1. The `@command` decorator is created by the `command` function, which returns an inner `decorator` that builds a `Command` (or subclass) instance from the wrapped function. (src/click/decorators.py:164-251)\n2. Inside this inner `decorator`, the function\u2019s click parameters are collected, help text is set, and the command name is derived from the function name (lower\u2011cased, underscores to dashes, and suffixes stripped). (src/click/decorators.py:164-251)\n3. Finally, the `decorator` creates the command object by calling the chosen class with `name`, `callback`, `params`, and any extra attributes, then returns it. (src/click/decorators.py:164-251)\n4. The `@option` decorator is built by the `option` function, which returns a simple `decorator` that attaches an `Option` instance to the target function\u2019s click parameter list. (src/click/decorators.py:348-373)\n5. If no custom option class is supplied, `option` defaults to using the `Option` class before creating the decorator. (src/click/decorators.py:348-373)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "src/click/decorators.py::command:164",
+        "file_path": "src/click/decorators.py",
+        "start_line": 164,
+        "end_line": 251,
+        "symbol_name": "command",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def command(\n    name: str | _AnyCallable | None = None,\n    cls: type[CmdType] | None = None,\n    **attrs: t.Any,\n) -> Command | t.Callable[[_AnyCallable], Command | CmdType]:\n    r\"\"\"Creates a new :class:`Command` and uses the decorated function as\n    callback.  This will also automatically attach all decorated\n    :func:`option`\\s and :func:`argument`\\s as parameters to the command.\n\n    The name of the command defaults to the name of the function, converted to\n    lowercase, with underscores ``_`` replaced by dashes ``-``, and the suffixes\n    ``_command``, ``_cmd``, ``_group``, and ``_grp`` are removed. For example,\n    ``init_data_command`` becomes ``init-data``.\n\n    All keyword arguments are forwarded to the underlying command class.\n    For the ``params`` argument, any decorated params are appended to\n    the end of the list.\n\n    Once decorated the function turns into a :class:`Command` instance\n    that can be invoked as a command line utility or be attached to a\n    command :class:`Group`.\n\n    :param name: The name of the command. Defaults to modifying the function's\n        name as described above.\n    :param cls: The command class to create. Defaults to :class:`Command`.\n\n    .. versionchanged:: 8.2\n        The suffixes ``_command``, ``_cmd``, ``_group``, and ``_grp`` are\n        removed when generating the name.\n\n    .. versionchanged:: 8.1\n        This decorator can be applied without parentheses.\n\n    .. versionchanged:: 8.1\n        The ``params`` argument can be used. Decorated params are\n        appended to the end of the list.\n    \"\"\"\n\n    func: t.Callable[[_AnyCallable], t.Any] | None = None\n\n    if callable(name):\n        func = name\n        name = None\n        assert cls is None, \"Use 'command(cls=cls)(callable)' to specify a class.\"\n        assert not attrs, \"Use 'command(**kwargs)(callable)' to provide arguments.\"\n\n    if cls is None:\n        cls = t.cast(\"type[CmdType]\", Command)\n\n    def decorator(f: _AnyCallable) -> CmdType:\n        if isinstance(f, Command):\n            raise TypeError(\"Attempted to convert a callback into a command twice.\")\n\n        attr_params = attrs.pop(\"params\", None)\n        params = attr_params if attr_params is not None else []\n\n        try:\n            decorator_params = f.__click_params__  # type: ignore\n        except AttributeError:\n            pass\n        else:\n            del f.__click_params__  # type: ignore\n            params.extend(reversed(decorator_params))\n\n        if attrs.get(\"help\") is None:\n            attrs[\"help\"] = f.__doc__\n\n        if t.TYPE_CHECKING:\n            assert cls is not None\n            assert not callable(name)\n\n        if name is not None:\n            cmd_name = name\n        else:\n            cmd_name = f.__name__.lower().replace(\"_\", \"-\")\n            cmd_left, sep, suffix = cmd_name.rpartition(\"-\")\n\n            if sep and suffix in {\"command\", \"cmd\", \"group\", \"grp\"}:\n                cmd_name = cmd_left\n\n        cmd = cls(name=cmd_name, callback=f, params=params, **attrs)\n        cmd.__doc__ = f.__doc__\n        return cmd\n\n    if func is not None:\n        return decorator(func)\n\n    return decorator",
+        "imports": "inspect,typing,functools,gettext,.core,.globals,.utils,importlib.metadata"
+      },
+      {
+        "id": "src/click/decorators.py::option:348",
+        "file_path": "src/click/decorators.py",
+        "start_line": 348,
+        "end_line": 373,
+        "symbol_name": "option",
+        "symbol_type": "function",
+        "language": "python",
+        "code": "def option(\n    *param_decls: str, cls: type[Option] | None = None, **attrs: t.Any\n) -> t.Callable[[FC], FC]:\n    \"\"\"Attaches an option to the command.  All positional arguments are\n    passed as parameter declarations to :class:`Option`; all keyword\n    arguments are forwarded unchanged (except ``cls``).\n    This is equivalent to creating an :class:`Option` instance manually\n    and attaching it to the :attr:`Command.params` list.\n\n    For the default option class, refer to :class:`Option` and\n    :class:`Parameter` for descriptions of parameters.\n\n    :param cls: the option class to instantiate.  This defaults to\n                :class:`Option`.\n    :param param_decls: Passed as positional arguments to the constructor of\n        ``cls``.\n    :param attrs: Passed as keyword arguments to the constructor of ``cls``.\n    \"\"\"\n    if cls is None:\n        cls = Option\n\n    def decorator(f: FC) -> FC:\n        _param_memo(f, cls(param_decls, **attrs))\n        return f\n\n    return decorator",
+        "imports": "inspect,typing,functools,gettext,.core,.globals,.utils,importlib.metadata"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The `@command` decorator is created by the `command` function, which returns an inner `decorator` that builds a `Command` (or subclass) instance from the wrapped function.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "def decorator(f: _AnyCallable) -> CmdType:",
+        "references": [
+          {
+            "file_path": "src/click/decorators.py",
+            "start_line": 164,
+            "end_line": 251
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "Inside this inner `decorator`, the function\u2019s click parameters are collected, help text is set, and the command name is derived from the function name (lower\u2011cased, underscores to dashes, and suffixes stripped).",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "cmd_name = f.__name__.lower().replace(\"_\", \"-\")\n            cmd_left, sep, suffix = cmd_name.rpartition(\"-\")\n\n            if sep and suffix in {\"command\", \"cmd\", \"group\", \"grp\"}:\n                cmd_name = cmd_left",
+        "references": [
+          {
+            "file_path": "src/click/decorators.py",
+            "start_line": 164,
+            "end_line": 251
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "Finally, the `decorator` creates the command object by calling the chosen class with `name`, `callback`, `params`, and any extra attributes, then returns it.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "cmd = cls(name=cmd_name, callback=f, params=params, **attrs)\n        cmd.__doc__ = f.__doc__\n        return cmd",
+        "references": [
+          {
+            "file_path": "src/click/decorators.py",
+            "start_line": 164,
+            "end_line": 251
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The `@option` decorator is built by the `option` function, which returns a simple `decorator` that attaches an `Option` instance to the target function\u2019s click parameter list.",
+        "chunk_labels": [
+          "C5"
+        ],
+        "evidence": "def decorator(f: FC) -> FC:\n        _param_memo(f, cls(param_decls, **attrs))\n        return f",
+        "references": [
+          {
+            "file_path": "src/click/decorators.py",
+            "start_line": 348,
+            "end_line": 373
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If no custom option class is supplied, `option` defaults to using the `Option` class before creating the decorator.",
+        "chunk_labels": [
+          "C5"
+        ],
+        "evidence": "if cls is None:\n        cls = Option",
+        "references": [
+          {
+            "file_path": "src/click/decorators.py",
+            "start_line": 348,
+            "end_line": 373
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.96,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.08,
+        "output_chars": 487,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.08,
+        "output_chars": 10583,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.41,
+        "output_chars": 2121,
+        "summary": "5 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.2,
+        "output_chars": 2301,
+        "summary": "5 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is authentication implemented for an incoming request?": {
+    "answer": "1. Passport first initializes each request by attaching helper methods (login, logout, isAuthenticated, etc.) to the request object. (lib/middleware/initialize.js:1-60)\n\n2 item(s) could not be verified against the code and were left out.",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/middleware/initialize.js::<module>:1",
+        "file_path": "lib/middleware/initialize.js",
+        "start_line": 1,
+        "end_line": 60,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "/**\n * Module dependencies.\n */\nvar IncomingMessageExt = require('../http/request');\n\n\n/**\n * Passport initialization.\n *\n * Intializes Passport for incoming requests, allowing authentication strategies\n * to be applied.\n *\n * If sessions are being utilized, applications must set up Passport with\n * functions to serialize a user into and out of a session.  For example, a\n * common pattern is to serialize just the user ID into the session (due to the\n * fact that it is desirable to store the minimum amount of data in a session).\n * When a subsequent request arrives for the session, the full User object can\n * be loaded from the database by ID.\n *\n * Note that additional middleware is required to persist login state, so we\n * must use the `connect.session()` middleware _before_ `passport.initialize()`.\n *\n * If sessions are being used, this middleware must be in use by the\n * Connect/Express application for Passport to operate.  If the application is\n * entirely stateless (not using sessions), this middleware is not necessary,\n * but its use will not have any adverse impact.\n *\n * Examples:\n *\n *     app.use(connect.cookieParser());\n *     app.use(connect.session({ secret: 'keyboard cat' }));\n *     app.use(passport.initialize());\n *     app.use(passport.session());\n *\n *     passport.serializeUser(function(user, done) {\n *       done(null, user.id);\n *     });\n *\n *     passport.deserializeUser(function(id, done) {\n *       User.findById(id, function (err, user) {\n *         done(err, user);\n *       });\n *     });\n *\n * @return {Function}\n * @api public\n */\nmodule.exports = function initialize(passport, options) {\n  options = options || {};\n  \n  return function initialize(req, res, next) {\n    req.login =\n    req.logIn = req.logIn || IncomingMessageExt.logIn;\n    req.logout =\n    req.logOut = req.logOut || IncomingMessageExt.logOut;\n    req.isAuthenticated = req.isAuthenticated || IncomingMessageExt.isAuthenticated;\n    req.isUnauthenticated = req.isUnauthenticated || IncomingMessageExt.isUnauthenticated;\n    \n    req._sessionManager = passport._sm;\n    ",
+        "imports": "../http/request"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "Passport first initializes each request by attaching helper methods (login, logout, isAuthenticated, etc.) to the request object.",
+        "chunk_labels": [
+          "C9"
+        ],
+        "evidence": "req.login =\n    req.logIn = req.logIn || IncomingMessageExt.logIn;\n    req.logout =\n    req.logOut = req.logOut || IncomingMessageExt.logOut;\n    req.isAuthenticated = req.isAuthenticated || IncomingMessageExt.isAuthenticated;\n    req.isUnauthenticated = req.isUnauthenticated || IncomingMessageExt.isUnauthenticated;",
+        "references": [
+          {
+            "file_path": "lib/middleware/initialize.js",
+            "start_line": 1,
+            "end_line": 60
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [
+      {
+        "text": "The core authentication logic is in the `authenticate` middleware, which builds a chain of strategies and invokes them for the incoming request.",
+        "chunk_labels": [
+          "C5"
+        ],
+        "evidence": "return function authenticate(req, res, next) {\n    req.login =\n    req.logIn = req.logIn || IncomingMessageExt.logIn;\n    req.logout =\n    req.logOut = req.logOut || IncomingMessageExt.logOut;\n    req.isAuthenticated = req.isAuthenticated || IncomingMessageExt.isAuthenticated;\n    req.isUnauthenticated = req.isUnauthenticated || IncomingMessageExt.isUnauthenticated;\n    ...",
+        "references": [
+          {
+            "file_path": "lib/middleware/authenticate.js",
+            "start_line": 51,
+            "end_line": 106
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      },
+      {
+        "text": "Within that middleware, the `attempt` function iterates over each strategy, creating a strategy instance and binding action methods (success, fail, redirect) that the strategy calls to signal the authentication outcome.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "(function attempt(i) {\n      var layer = name[i];\n      // If no more strategies exist in the chain, authentication has failed.\n      if (!layer) { return allFailed(); }\n\n      // Get the strategy, which will be used as prototype from which to create\n      // a new instance.  Action functions will then be bound to the strategy\n      // within the context of the HTTP request/response pair.\n      var strategy, prototype;\n      if (typeof layer.authenticate == 'function') {\n        strategy = layer;\n      } else {\n        prototype = passport._strategy(layer);\n        if (!prototype) { return next(new Error('Unknown authentication strategy \"' + layer + '\"')); }\n        \n        strategy = Object.create(prototype);\n      }\n      ...\n      strategy.success = function(user, info) { ... };\n      strategy.fail = function(challenge, status) { ... };\n      strategy.redirect = function(url, status) { ... };\n    });",
+        "references": [
+          {
+            "file_path": "lib/middleware/authenticate.js",
+            "start_line": 179,
+            "end_line": 238
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      }
+    ],
+    "retries": 2,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.9,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.03,
+        "output_chars": 172,
+        "summary": "5 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.14,
+        "output_chars": 19404,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.64,
+        "output_chars": 2075,
+        "summary": "4 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.66,
+        "output_chars": 2331,
+        "summary": "2 verified, 2 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.21,
+        "output_chars": 24831,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 26.17,
+        "output_chars": 2613,
+        "summary": "3 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 9.86,
+        "output_chars": 2846,
+        "summary": "1 verified, 2 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.23,
+        "output_chars": 24831,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.0,
+        "output_chars": 2613,
+        "summary": "3 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.01,
+        "output_chars": 2847,
+        "summary": "1 verified, 2 unverified"
+      }
+    ]
+  }
+}

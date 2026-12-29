@@ -4,6 +4,7 @@ streamlit
 langchain
 langgraph
 langchain-google-genai
+langchain-groq
 chromadb
 fastembed
 pyvis

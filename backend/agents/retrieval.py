@@ -1,6 +1,7 @@
 """Retrieval agent: Gemini writes 2-3 searches, hybrid search runs them, chunks get labels."""
 
 import logging
+import os
 
 from pydantic import BaseModel
 
@@ -43,8 +44,10 @@ def write_queries(query: str) -> list[str]:
 def run(state: dict) -> dict:
     retry = state.get("retry_count", 0)
     focus = set(state.get("focus_files", [])) if retry == 0 else set()  # drop the boost on retry
-    per_query = TOP_RETRY if retry else TOP_NORMAL
-    keep = TOP_RETRY if retry else TOP_NORMAL
+    # Groq's free plan limits tokens per minute, so a retry there sends fewer chunks
+    top_retry = 10 if os.getenv("LLM_PROVIDER", "").lower() == "groq" else TOP_RETRY
+    per_query = top_retry if retry else TOP_NORMAL
+    keep = top_retry if retry else TOP_NORMAL
 
     scores: dict[str, float] = {}
     by_id: dict[str, dict] = {}
