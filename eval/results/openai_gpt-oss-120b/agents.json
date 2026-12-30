@@ -1922,5 +1922,1482 @@
         "summary": "1 verified, 2 unverified"
       }
     ]
+  },
+  "How is a new authentication strategy registered?": {
+    "answer": "1. Call the `use` method on the Authenticator instance, passing either a name and a strategy or just the strategy. (lib/authenticator.js:22-81)\n2. If only a strategy is provided, the method uses the strategy\u2019s own `name` property as the registration key. (lib/authenticator.js:22-81)\n3. The method stores the strategy in the Authenticator\u2019s internal `_strategies` map under the determined name and returns the Authenticator for chaining. (lib/authenticator.js:22-81)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/authenticator.js::<module>:22",
+        "file_path": "lib/authenticator.js",
+        "start_line": 22,
+        "end_line": 81,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "\n/**\n * Initialize authenticator.\n *\n * Initializes the `Authenticator` instance by creating the default `{@link SessionManager}`,\n * {@link Authenticator#use `use()`}'ing the default `{@link SessionStrategy}`, and\n * adapting it to work as {@link https://github.com/senchalabs/connect#readme Connect}-style\n * middleware, which is also compatible with {@link https://expressjs.com/ Express}.\n *\n * @private\n */\nAuthenticator.prototype.init = function() {\n  this.framework(require('./framework/connect')());\n  this.use(new SessionStrategy({ key: this._key }, this.deserializeUser.bind(this)));\n  this._sm = new SessionManager({ key: this._key }, this.serializeUser.bind(this));\n};\n\n/**\n * Register a strategy for later use when authenticating requests.  The name\n * with which the strategy is registered is passed to {@link Authenticator#authenticate `authenticate()`}.\n *\n * @public\n * @param {string} [name=strategy.name] - Name of the strategy.  When specified,\n *          this value overrides the strategy's name.\n * @param {Strategy} strategy - Authentication strategy.\n * @returns {this}\n *\n * @example <caption>Register strategy.</caption>\n * passport.use(new GoogleStrategy(...));\n *\n * @example <caption>Register strategy and override name.</caption>\n * passport.use('password', new LocalStrategy(function(username, password, cb) {\n *   // ...\n * }));\n */\nAuthenticator.prototype.use = function(name, strategy) {\n  if (!strategy) {\n    strategy = name;\n    name = strategy.name;\n  }\n  if (!name) { throw new Error('Authentication strategies must have a name'); }\n  \n  this._strategies[name] = strategy;\n  return this;\n};\n\n/**\n * Deregister a strategy that was previously registered with the given name.\n *\n * In a typical application, the necessary authentication strategies are\n * registered when initializing the app and, once registered, are always\n * available.  As such, it is typically not necessary to call this function.\n *\n * @public\n * @param {string} name - Name of the strategy.\n * @returns {this}\n *\n * @example\n * passport.unuse('acme');\n */",
+        "imports": "./strategies/session,./sessionmanager,./framework/connect"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "Call the `use` method on the Authenticator instance, passing either a name and a strategy or just the strategy.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "Authenticator.prototype.use = function(name, strategy) {",
+        "references": [
+          {
+            "file_path": "lib/authenticator.js",
+            "start_line": 22,
+            "end_line": 81
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If only a strategy is provided, the method uses the strategy\u2019s own `name` property as the registration key.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "if (!strategy) { strategy = name; name = strategy.name; }",
+        "references": [
+          {
+            "file_path": "lib/authenticator.js",
+            "start_line": 22,
+            "end_line": 81
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The method stores the strategy in the Authenticator\u2019s internal `_strategies` map under the determined name and returns the Authenticator for chaining.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "this._strategies[name] = strategy; return this;",
+        "references": [
+          {
+            "file_path": "lib/authenticator.js",
+            "start_line": 22,
+            "end_line": 81
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.93,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 714,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.82,
+        "output_chars": 21501,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.11,
+        "output_chars": 984,
+        "summary": "3 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.0,
+        "output_chars": 1118,
+        "summary": "3 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is the user serialized into the session?": {
+    "answer": "1. When a login occurs, the SessionManager serializes the user and stores it in the session under the configured key. (lib/sessionmanager.js:13-72)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/sessionmanager.js::<module>:13",
+        "file_path": "lib/sessionmanager.js",
+        "start_line": 13,
+        "end_line": 72,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "\nSessionManager.prototype.logIn = function(req, user, options, cb) {\n  if (typeof options == 'function') {\n    cb = options;\n    options = {};\n  }\n  options = options || {};\n  \n  if (!req.session) { return cb(new Error('Login sessions require session support. Did you forget to use `express-session` middleware?')); }\n  \n  var self = this;\n  var prevSession = req.session;\n  \n  // regenerate the session, which is good practice to help\n  // guard against forms of session fixation\n  req.session.regenerate(function(err) {\n    if (err) {\n      return cb(err);\n    }\n    \n    self._serializeUser(user, req, function(err, obj) {\n      if (err) {\n        return cb(err);\n      }\n      if (options.keepSessionInfo) {\n        merge(req.session, prevSession);\n      }\n      if (!req.session[self._key]) {\n        req.session[self._key] = {};\n      }\n      // store user information in session, typically a user id\n      req.session[self._key].user = obj;\n      // save the session before redirection to ensure page\n      // load does not happen before session is saved\n      req.session.save(function(err) {\n        if (err) {\n          return cb(err);\n        }\n        cb();\n      });\n    });\n  });\n}\n\nSessionManager.prototype.logOut = function(req, options, cb) {\n  if (typeof options == 'function') {\n    cb = options;\n    options = {};\n  }\n  options = options || {};\n  \n  if (!req.session) { return cb(new Error('Login sessions require session support. Did you forget to use `express-session` middleware?')); }\n  \n  var self = this;\n  \n  // clear the user from the session object and save.\n  // this will ensure that re-using the old session id\n  // does not have a logged in user\n  if (req.session[this._key]) {\n    delete req.session[this._key].user;",
+        "imports": "utils-merge"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When a login occurs, the SessionManager serializes the user and stores it in the session under the configured key.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "req.session[self._key].user = obj;",
+        "references": [
+          {
+            "file_path": "lib/sessionmanager.js",
+            "start_line": 13,
+            "end_line": 72
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.49,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.0,
+        "output_chars": 187,
+        "summary": "6 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.82,
+        "output_chars": 12445,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 2.05,
+        "output_chars": 309,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.91,
+        "output_chars": 397,
+        "summary": "1 verified, 0 unverified"
+      }
+    ]
+  },
+  "How is a user logged in and the session regenerated?": {
+    "answer": "1. When `req.logIn` is called, it delegates to `SessionManager.logIn`, which first calls `req.session.regenerate` to create a fresh session ID, protecting against session fixation. (lib/sessionmanager.js:13-72)\n2. After the new session is created, the user object is serialized and stored in `req.session[self._key].user`, then `req.session.save` is called to persist the regenerated session before completing the login. (lib/sessionmanager.js:13-72)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/sessionmanager.js::<module>:13",
+        "file_path": "lib/sessionmanager.js",
+        "start_line": 13,
+        "end_line": 72,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "\nSessionManager.prototype.logIn = function(req, user, options, cb) {\n  if (typeof options == 'function') {\n    cb = options;\n    options = {};\n  }\n  options = options || {};\n  \n  if (!req.session) { return cb(new Error('Login sessions require session support. Did you forget to use `express-session` middleware?')); }\n  \n  var self = this;\n  var prevSession = req.session;\n  \n  // regenerate the session, which is good practice to help\n  // guard against forms of session fixation\n  req.session.regenerate(function(err) {\n    if (err) {\n      return cb(err);\n    }\n    \n    self._serializeUser(user, req, function(err, obj) {\n      if (err) {\n        return cb(err);\n      }\n      if (options.keepSessionInfo) {\n        merge(req.session, prevSession);\n      }\n      if (!req.session[self._key]) {\n        req.session[self._key] = {};\n      }\n      // store user information in session, typically a user id\n      req.session[self._key].user = obj;\n      // save the session before redirection to ensure page\n      // load does not happen before session is saved\n      req.session.save(function(err) {\n        if (err) {\n          return cb(err);\n        }\n        cb();\n      });\n    });\n  });\n}\n\nSessionManager.prototype.logOut = function(req, options, cb) {\n  if (typeof options == 'function') {\n    cb = options;\n    options = {};\n  }\n  options = options || {};\n  \n  if (!req.session) { return cb(new Error('Login sessions require session support. Did you forget to use `express-session` middleware?')); }\n  \n  var self = this;\n  \n  // clear the user from the session object and save.\n  // this will ensure that re-using the old session id\n  // does not have a logged in user\n  if (req.session[this._key]) {\n    delete req.session[this._key].user;",
+        "imports": "utils-merge"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When `req.logIn` is called, it delegates to `SessionManager.logIn`, which first calls `req.session.regenerate` to create a fresh session ID, protecting against session fixation.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "req.session.regenerate(function(err) {",
+        "references": [
+          {
+            "file_path": "lib/sessionmanager.js",
+            "start_line": 13,
+            "end_line": 72
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "After the new session is created, the user object is serialized and stored in `req.session[self._key].user`, then `req.session.save` is called to persist the regenerated session before completing the login.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "req.session.save(function(err) {",
+        "references": [
+          {
+            "file_path": "lib/sessionmanager.js",
+            "start_line": 13,
+            "end_line": 72
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.73,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.02,
+        "output_chars": 187,
+        "summary": "6 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.87,
+        "output_chars": 17774,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.19,
+        "output_chars": 758,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.58,
+        "output_chars": 869,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is it checked whether a request is authenticated?": {
+    "answer": "1. The request object gets an `isAuthenticated` method that returns true when a user property is set. (lib/http/request.js:51-92)\n2. During authentication middleware setup, this method is attached to the request from the HTTP request extension module. (lib/middleware/authenticate.js:51-106)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/http/request.js::<module>:51",
+        "file_path": "lib/http/request.js",
+        "start_line": 51,
+        "end_line": 92,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": " * @api public\n */\nreq.logout =\nreq.logOut = function(options, done) {\n  if (typeof options == 'function') {\n    done = options;\n    options = {};\n  }\n  options = options || {};\n  \n  var property = this._userProperty || 'user';\n  \n  this[property] = null;\n  if (this._sessionManager) {\n    if (typeof done != 'function') { throw new Error('req#logout requires a callback function'); }\n    \n    this._sessionManager.logOut(this, options, done);\n  } else {\n    done && done();\n  }\n};\n\n/**\n * Test if request is authenticated.\n *\n * @return {Boolean}\n * @api public\n */\nreq.isAuthenticated = function() {\n  var property = this._userProperty || 'user';\n  return (this[property]) ? true : false;\n};\n\n/**\n * Test if request is unauthenticated.\n *\n * @return {Boolean}\n * @api public\n */\nreq.isUnauthenticated = function() {\n  return !this.isAuthenticated();\n};",
+        "imports": ""
+      },
+      {
+        "id": "lib/middleware/authenticate.js::<module>:51",
+        "file_path": "lib/middleware/authenticate.js",
+        "start_line": 51,
+        "end_line": 106,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": " *\n * Note that if a callback is supplied, it becomes the application's\n * responsibility to log-in the user, establish a session, and otherwise perform\n * the desired operations.\n *\n * Examples:\n *\n *     passport.authenticate('local', { successRedirect: '/', failureRedirect: '/login' });\n *\n *     passport.authenticate('basic', { session: false });\n *\n *     passport.authenticate('twitter');\n *\n * @param {Strategy|String|Array} name\n * @param {Object} options\n * @param {Function} callback\n * @return {Function}\n * @api public\n */\nmodule.exports = function authenticate(passport, name, options, callback) {\n  if (typeof options == 'function') {\n    callback = options;\n    options = {};\n  }\n  options = options || {};\n  \n  var multi = true;\n  \n  // Cast `name` to an array, allowing authentication to pass through a chain of\n  // strategies.  The first strategy to succeed, redirect, or error will halt\n  // the chain.  Authentication failures will proceed through each strategy in\n  // series, ultimately failing if all strategies fail.\n  //\n  // This is typically used on API endpoints to allow clients to authenticate\n  // using their preferred choice of Basic, Digest, token-based schemes, etc.\n  // It is not feasible to construct a chain of multiple strategies that involve\n  // redirection (for example both Facebook and Twitter), since the first one to\n  // redirect will halt the chain.\n  if (!Array.isArray(name)) {\n    name = [ name ];\n    multi = false;\n  }\n  \n  return function authenticate(req, res, next) {\n    req.login =\n    req.logIn = req.logIn || IncomingMessageExt.logIn;\n    req.logout =\n    req.logOut = req.logOut || IncomingMessageExt.logOut;\n    req.isAuthenticated = req.isAuthenticated || IncomingMessageExt.isAuthenticated;\n    req.isUnauthenticated = req.isUnauthenticated || IncomingMessageExt.isUnauthenticated;\n    \n    req._sessionManager = passport._sm;\n    \n    // accumulator for failures from each strategy in the chain\n    var failures = [];\n    ",
+        "imports": "http,../http/request,../errors/authenticationerror"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The request object gets an `isAuthenticated` method that returns true when a user property is set.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "req.isAuthenticated = function() {\n  var property = this._userProperty || 'user';\n  return (this[property]) ? true : false;\n};",
+        "references": [
+          {
+            "file_path": "lib/http/request.js",
+            "start_line": 51,
+            "end_line": 92
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "During authentication middleware setup, this method is attached to the request from the HTTP request extension module.",
+        "chunk_labels": [
+          "C7"
+        ],
+        "evidence": "req.isAuthenticated = req.isAuthenticated || IncomingMessageExt.isAuthenticated;",
+        "references": [
+          {
+            "file_path": "lib/middleware/authenticate.js",
+            "start_line": 51,
+            "end_line": 106
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.59,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 135,
+        "summary": "4 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.97,
+        "output_chars": 20213,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.07,
+        "output_chars": 738,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.02,
+        "output_chars": 849,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How is the logged-in user restored from the session on later requests?": {
+    "answer": "1. When a request arrives, the SessionStrategy's authenticate method checks for a session and retrieves the stored user identifier. (lib/strategies/session.js:60-119)\n2. If a user identifier is found, the strategy calls the configured deserializeUser function to reconstruct the full user object. (lib/strategies/session.js:60-119)\n3. When deserialization succeeds, the user object is attached to the request (default property `user`), making it available to later middleware and route handlers. (lib/strategies/session.js:60-119)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/strategies/session.js::<module>:60",
+        "file_path": "lib/strategies/session.js",
+        "start_line": 60,
+        "end_line": 119,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "\n// Inherit from `passport.Strategy`.\nutil.inherits(SessionStrategy, Strategy);\n\n/**\n * Authenticate request based on current session data.\n *\n * When login session data is present in the session, that data will be used to\n * restore login state across across requests by calling the deserialize user\n * function.\n *\n * If login session data is not present, the request will be passed to the next\n * middleware, rather than failing authentication - which is the behavior of\n * most other strategies.  This deviation allows session authentication to be\n * performed at the application-level, rather than the individual route level,\n * while allowing both authenticated and unauthenticated requests and rendering\n * responses accordingly.  Routes that require authentication will need to guard\n * that condition.\n *\n * This function is protected, and should not be called directly.  Instead,\n * use `passport.authenticate()` middleware and specify the {@link SessionStrategy#name `name`}\n * of this strategy and any options.\n *\n * @protected\n * @param {http.IncomingMessage} req - The Node.js {@link https://nodejs.org/api/http.html#class-httpincomingmessage `IncomingMessage`}\n *          object.\n * @param {Object} [options]\n * @param {boolean} [options.pauseStream=false] - When `true`, data events on\n *          the request will be paused, and then resumed after the asynchronous\n *          `deserializeUser` function has completed.  This is only necessary in\n *          cases where later middleware in the stack are listening for events,\n *          and ensures that those events are not missed.\n *\n * @example\n * passport.authenticate('session');\n */\nSessionStrategy.prototype.authenticate = function(req, options) {\n  if (!req.session) { return this.error(new Error('Login sessions require session support. Did you forget to use `express-session` middleware?')); }\n  options = options || {};\n\n  var self = this, \n      su;\n  if (req.session[this._key]) {\n    su = req.session[this._key].user;\n  }\n\n  if (su || su === 0) {\n    // NOTE: Stream pausing is desirable in the case where later middleware is\n    //       listening for events emitted from request.  For discussion on the\n    //       matter, refer to: https://github.com/jaredhanson/passport/pull/106\n    \n    var paused = options.pauseStream ? pause(req) : null;\n    this._deserializeUser(su, req, function(err, user) {\n      if (err) { return self.error(err); }\n      if (!user) {\n        delete req.session[self._key].user;\n      } else {\n        var property = req._userProperty || 'user';\n        req[property] = user;\n      }",
+        "imports": "pause,util,passport-strategy"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When a request arrives, the SessionStrategy's authenticate method checks for a session and retrieves the stored user identifier.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "if (req.session[this._key]) { su = req.session[this._key].user; }",
+        "references": [
+          {
+            "file_path": "lib/strategies/session.js",
+            "start_line": 60,
+            "end_line": 119
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If a user identifier is found, the strategy calls the configured deserializeUser function to reconstruct the full user object.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "this._deserializeUser(su, req, function(err, user) {",
+        "references": [
+          {
+            "file_path": "lib/strategies/session.js",
+            "start_line": 60,
+            "end_line": 119
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "When deserialization succeeds, the user object is attached to the request (default property `user`), making it available to later middleware and route handlers.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "var property = req._userProperty || 'user'; req[property] = user;",
+        "references": [
+          {
+            "file_path": "lib/strategies/session.js",
+            "start_line": 60,
+            "end_line": 119
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.75,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.02,
+        "output_chars": 187,
+        "summary": "6 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.83,
+        "output_chars": 17272,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 3.24,
+        "output_chars": 1060,
+        "summary": "3 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 17.26,
+        "output_chars": 1194,
+        "summary": "3 verified, 0 unverified"
+      }
+    ]
+  },
+  "What error type is used when authentication fails?": {
+    "answer": "1. When authentication fails and the option `failWithError` is set, the middleware creates an `AuthenticationError` instance. (lib/middleware/authenticate.js:107-178)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/middleware/authenticate.js::allFailed:107",
+        "file_path": "lib/middleware/authenticate.js",
+        "start_line": 107,
+        "end_line": 178,
+        "symbol_name": "allFailed",
+        "symbol_type": "function",
+        "language": "javascript",
+        "code": "    function allFailed() {\n      if (callback) {\n        if (!multi) {\n          return callback(null, false, failures[0].challenge, failures[0].status);\n        } else {\n          var challenges = failures.map(function(f) { return f.challenge; });\n          var statuses = failures.map(function(f) { return f.status; });\n          return callback(null, false, challenges, statuses);\n        }\n      }\n      \n      // Strategies are ordered by priority.  For the purpose of flashing a\n      // message, the first failure will be displayed.\n      var failure = failures[0] || {}\n        , challenge = failure.challenge || {}\n        , msg;\n    \n      if (options.failureFlash) {\n        var flash = options.failureFlash;\n        if (typeof flash == 'string') {\n          flash = { type: 'error', message: flash };\n        }\n        flash.type = flash.type || 'error';\n      \n        var type = flash.type || challenge.type || 'error';\n        msg = flash.message || challenge.message || challenge;\n        if (typeof msg == 'string') {\n          req.flash(type, msg);\n        }\n      }\n      if (options.failureMessage) {\n        msg = options.failureMessage;\n        if (typeof msg == 'boolean') {\n          msg = challenge.message || challenge;\n        }\n        if (typeof msg == 'string') {\n          req.session.messages = req.session.messages || [];\n          req.session.messages.push(msg);\n        }\n      }\n      if (options.failureRedirect) {\n        return res.redirect(options.failureRedirect);\n      }\n    \n      // When failure handling is not delegated to the application, the default\n      // is to respond with 401 Unauthorized.  Note that the WWW-Authenticate\n      // header will be set according to the strategies in use (see\n      // actions#fail).  If multiple strategies failed, each of their challenges\n      // will be included in the response.\n      var rchallenge = []\n        , rstatus, status;\n      \n      for (var j = 0, len = failures.length; j < len; j++) {\n        failure = failures[j];\n        challenge = failure.challenge;\n        status = failure.status;\n          \n        rstatus = rstatus || status;\n        if (typeof challenge == 'string') {\n          rchallenge.push(challenge);\n        }\n      }\n    \n      res.statusCode = rstatus || 401;\n      if (res.statusCode == 401 && rchallenge.length) {\n        res.setHeader('WWW-Authenticate', rchallenge);\n      }\n      if (options.failWithError) {\n        return next(new AuthenticationError(http.STATUS_CODES[res.statusCode], rstatus));\n      }\n      res.end(http.STATUS_CODES[res.statusCode]);\n    }",
+        "imports": "http,../http/request,../errors/authenticationerror"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When authentication fails and the option `failWithError` is set, the middleware creates an `AuthenticationError` instance.",
+        "chunk_labels": [
+          "C5"
+        ],
+        "evidence": "return next(new AuthenticationError(http.STATUS_CODES[res.statusCode], rstatus));",
+        "references": [
+          {
+            "file_path": "lib/middleware/authenticate.js",
+            "start_line": 107,
+            "end_line": 178
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.56,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.01,
+        "output_chars": 189,
+        "summary": "4 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.79,
+        "output_chars": 15341,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.99,
+        "output_chars": 375,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.75,
+        "output_chars": 463,
+        "summary": "1 verified, 0 unverified"
+      }
+    ]
+  },
+  "Which module connects the initialize and authenticate middleware to the framework?": {
+    "answer": "1. The framework connector module returns an object that maps the `initialize` and `authenticate` middleware functions to the framework. (lib/framework/connect.js:1-22)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/framework/connect.js::<module>:1",
+        "file_path": "lib/framework/connect.js",
+        "start_line": 1,
+        "end_line": 22,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "/**\n * Module dependencies.\n */\nvar initialize = require('../middleware/initialize')\n  , authenticate = require('../middleware/authenticate');\n  \n/**\n * Framework support for Connect/Express.\n *\n * This module provides support for using Passport with Express.  It exposes\n * middleware that conform to the `fn(req, res, next)` signature.\n *\n * @return {Object}\n * @api protected\n */\nexports = module.exports = function() {\n  \n  return {\n    initialize: initialize,\n    authenticate: authenticate\n  };\n};",
+        "imports": "../middleware/initialize,../middleware/authenticate"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The framework connector module returns an object that maps the `initialize` and `authenticate` middleware functions to the framework.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "return {\n    initialize: initialize,\n    authenticate: authenticate\n  };",
+        "references": [
+          {
+            "file_path": "lib/framework/connect.js",
+            "start_line": 1,
+            "end_line": 22
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 1,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.79,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.03,
+        "output_chars": 752,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.86,
+        "output_chars": 18762,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.22,
+        "output_chars": 505,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.0,
+        "output_chars": 643,
+        "summary": "0 verified, 1 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.23,
+        "output_chars": 23701,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 13.32,
+        "output_chars": 371,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 2.93,
+        "output_chars": 459,
+        "summary": "1 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is the Express application object created?": {
+    "answer": "1. The Express application object is created inside the `createApplication` function defined in **lib/express.js**. (lib/express.js:36-56)\n2. `createApplication` returns the `app` function it builds, which becomes the Express application instance, and this function is exported as the module\u2019s public API. (lib/express.js:36-56; lib/express.js:1-35)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/express.js::createApplication:36",
+        "file_path": "lib/express.js",
+        "start_line": 36,
+        "end_line": 56,
+        "symbol_name": "createApplication",
+        "symbol_type": "function",
+        "language": "javascript",
+        "code": "function createApplication() {\n  var app = function(req, res, next) {\n    app.handle(req, res, next);\n  };\n\n  mixin(app, EventEmitter.prototype, false);\n  mixin(app, proto, false);\n\n  // expose the prototype that will get set on requests\n  app.request = Object.create(req, {\n    app: { configurable: true, enumerable: true, writable: true, value: app }\n  })\n\n  // expose the prototype that will get set on responses\n  app.response = Object.create(res, {\n    app: { configurable: true, enumerable: true, writable: true, value: app }\n  })\n\n  app.init();\n  return app;\n}",
+        "imports": "body-parser,node:events,merge-descriptors,./application,router,./request,./response,serve-static"
+      },
+      {
+        "id": "lib/express.js::<module>:1",
+        "file_path": "lib/express.js",
+        "start_line": 1,
+        "end_line": 35,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2013 Roman Shtylman\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n */\n\nvar bodyParser = require('body-parser')\nvar EventEmitter = require('node:events').EventEmitter;\nvar mixin = require('merge-descriptors');\nvar proto = require('./application');\nvar Router = require('router');\nvar req = require('./request');\nvar res = require('./response');\n\n/**\n * Expose `createApplication()`.\n */\n\nexports = module.exports = createApplication;\n\n/**\n * Create an express application.\n *\n * @return {Function}\n * @api public\n */\n",
+        "imports": "body-parser,node:events,merge-descriptors,./application,router,./request,./response,serve-static"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The Express application object is created inside the `createApplication` function defined in **lib/express.js**.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "function createApplication() {",
+        "references": [
+          {
+            "file_path": "lib/express.js",
+            "start_line": 36,
+            "end_line": 56
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "`createApplication` returns the `app` function it builds, which becomes the Express application instance, and this function is exported as the module\u2019s public API.",
+        "chunk_labels": [
+          "C1",
+          "C7"
+        ],
+        "evidence": "exports = module.exports = createApplication;",
+        "references": [
+          {
+            "file_path": "lib/express.js",
+            "start_line": 36,
+            "end_line": 56
+          },
+          {
+            "file_path": "lib/express.js",
+            "start_line": 1,
+            "end_line": 35
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.63,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.07,
+        "output_chars": 333,
+        "summary": "14 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.74,
+        "output_chars": 11112,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.74,
+        "output_chars": 718,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.24,
+        "output_chars": 829,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "How does app.use add middleware?": {
+    "answer": "1. app.use first determines the optional mount path and flattens all provided middleware functions into a single array. (lib/application.js:151-210)\n2. It then iterates over each function, adding regular middleware to the router with `router.use(path, fn)` or mounting an Express app when the function has `handle` and `set` properties. (lib/application.js:201-260)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/application.js::<module>:151",
+        "file_path": "lib/application.js",
+        "start_line": 151,
+        "end_line": 210,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "\napp.handle = function handle(req, res, callback) {\n  // final handler\n  var done = callback || finalhandler(req, res, {\n    env: this.get('env'),\n    onerror: logerror.bind(this)\n  });\n\n  // set powered by header\n  if (this.enabled('x-powered-by')) {\n    res.setHeader('X-Powered-By', 'Express');\n  }\n\n  // set circular references\n  req.res = res;\n  res.req = req;\n\n  // alter the prototypes\n  Object.setPrototypeOf(req, this.request)\n  Object.setPrototypeOf(res, this.response)\n\n  // setup locals\n  if (!res.locals) {\n    res.locals = Object.create(null);\n  }\n\n  this.router.handle(req, res, done);\n};\n\n/**\n * Proxy `Router#use()` to add middleware to the app router.\n * See Router#use() documentation for details.\n *\n * If the _fn_ parameter is an express app, then it will be\n * mounted at the _route_ specified.\n *\n * @public\n */\n\napp.use = function use(fn) {\n  var offset = 0;\n  var path = '/';\n\n  // default path to '/'\n  // disambiguate app.use([fn])\n  if (typeof fn !== 'function') {\n    var arg = fn;\n\n    while (Array.isArray(arg) && arg.length !== 0) {\n      arg = arg[0];\n    }\n\n    // first arg is the path\n    if (typeof arg !== 'function') {\n      offset = 1;\n      path = fn;\n    }\n  }\n\n  var fns = flatten.call(slice.call(arguments, offset), Infinity);",
+        "imports": "finalhandler,debug,./view,node:http,./utils,node:path,once,router"
+      },
+      {
+        "id": "lib/application.js::<module>:201",
+        "file_path": "lib/application.js",
+        "start_line": 201,
+        "end_line": 260,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "    }\n\n    // first arg is the path\n    if (typeof arg !== 'function') {\n      offset = 1;\n      path = fn;\n    }\n  }\n\n  var fns = flatten.call(slice.call(arguments, offset), Infinity);\n\n  if (fns.length === 0) {\n    throw new TypeError('app.use() requires a middleware function')\n  }\n\n  // get router\n  var router = this.router;\n\n  fns.forEach(function (fn) {\n    // non-express app\n    if (!fn || !fn.handle || !fn.set) {\n      return router.use(path, fn);\n    }\n\n    debug('.use app under %s', path);\n    fn.mountpath = path;\n    fn.parent = this;\n\n    // restore .app property on req and res\n    router.use(path, function mounted_app(req, res, next) {\n      var orig = req.app;\n      fn.handle(req, res, function (err) {\n        Object.setPrototypeOf(req, orig.request)\n        Object.setPrototypeOf(res, orig.response)\n        next(err);\n      });\n    });\n\n    // mounted an app\n    fn.emit('mount', this);\n  }, this);\n\n  return this;\n};\n\n/**\n * Proxy to the app `Router#route()`\n * Returns a new `Route` instance for the _path_.\n *\n * Routes are isolated middleware stacks for specific paths.\n * See the Route api docs for details.\n *\n * @public\n */\n\napp.route = function route(path) {\n  return this.router.route(path);\n};\n\n/**",
+        "imports": "finalhandler,debug,./view,node:http,./utils,node:path,once,router"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "app.use first determines the optional mount path and flattens all provided middleware functions into a single array.",
+        "chunk_labels": [
+          "C2"
+        ],
+        "evidence": "var fns = flatten.call(slice.call(arguments, offset), Infinity);",
+        "references": [
+          {
+            "file_path": "lib/application.js",
+            "start_line": 151,
+            "end_line": 210
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "It then iterates over each function, adding regular middleware to the router with `router.use(path, fn)` or mounting an Express app when the function has `handle` and `set` properties.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "router.use(path, fn);",
+        "references": [
+          {
+            "file_path": "lib/application.js",
+            "start_line": 201,
+            "end_line": 260
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.86,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.06,
+        "output_chars": 370,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.86,
+        "output_chars": 10637,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.05,
+        "output_chars": 688,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.72,
+        "output_chars": 799,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is the response body sent to the client?": {
+    "answer": "1. The response body is finally written to the client when the response object's `end` method is called with the prepared chunk. (lib/response.js:201-260)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/response.js::<module>:201",
+        "file_path": "lib/response.js",
+        "start_line": 201,
+        "end_line": 260,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "    this.removeHeader('Content-Length');\n    this.removeHeader('Transfer-Encoding');\n    chunk = '';\n  }\n\n  // alter headers for 205\n  if (this.statusCode === 205) {\n    this.set('Content-Length', '0')\n    this.removeHeader('Transfer-Encoding')\n    chunk = ''\n  }\n\n  if (req.method === 'HEAD') {\n    // skip body for HEAD\n    this.end();\n  } else {\n    // respond\n    this.end(chunk, encoding);\n  }\n\n  return this;\n};\n\n/**\n * Send JSON response.\n *\n * Examples:\n *\n *     res.json(null);\n *     res.json({ user: 'tj' });\n *\n * @param {string|number|boolean|object} obj\n * @public\n */\n\nres.json = function json(obj) {\n  // settings\n  var app = this.app;\n  var escape = app.get('json escape')\n  var replacer = app.get('json replacer');\n  var spaces = app.get('json spaces');\n  var body = stringify(obj, replacer, spaces, escape)\n\n  // content-type\n  if (!this.get('Content-Type')) {\n    this.set('Content-Type', 'application/json');\n  }\n\n  return this.send(body);\n};\n\n/**\n * Send JSON response with JSONP callback support.\n *\n * Examples:\n *\n *     res.jsonp(null);\n *     res.jsonp({ user: 'tj' });\n *\n * @param {string|number|boolean|object} obj",
+        "imports": "content-disposition,http-errors,depd,encodeurl,escape-html,node:http,on-finished,mime-types,node:path,statuses,cookie-signature,./utils,cookie,send,vary,node:buffer"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The response body is finally written to the client when the response object's `end` method is called with the prepared chunk.",
+        "chunk_labels": [
+          "C3"
+        ],
+        "evidence": "this.end(chunk, encoding);",
+        "references": [
+          {
+            "file_path": "lib/response.js",
+            "start_line": 201,
+            "end_line": 260
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.79,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.04,
+        "output_chars": 209,
+        "summary": "9 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.96,
+        "output_chars": 14412,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 2.14,
+        "output_chars": 308,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.74,
+        "output_chars": 396,
+        "summary": "1 verified, 0 unverified"
+      }
+    ]
+  },
+  "How does a redirect response work?": {
+    "answer": "1. The `res.redirect` function starts by assigning the target URL to `address` and a default status code of 302. (lib/response.js:801-860)\n2. If two arguments are passed, the first is treated as the status code and the second as the redirect URL, overriding the defaults. (lib/response.js:801-860)\n3. The function validates that a URL is provided, that it is a string, and that the status is a number, issuing deprecation warnings otherwise. (lib/response.js:801-860)\n4. It then sets the `Location` header by calling `this.location(address).get('Location')`, which encodes the URL and stores it in the response headers. (lib/response.js:801-860)\n5. A response body is generated based on the requested format (text or html) that includes the status message and the redirect URL. (lib/response.js:801-860)\n6. Finally, the response status is set, the `Content\u2011Length` header is calculated from the body, and the response is sent. (lib/response.js:801-860)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/response.js::<module>:801",
+        "file_path": "lib/response.js",
+        "start_line": 801,
+        "end_line": 860,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "/**\n * Redirect to the given `url` with optional response `status`\n * defaulting to 302.\n *\n * Examples:\n *\n *    res.redirect('/foo/bar');\n *    res.redirect('http://example.com');\n *    res.redirect(301, 'http://example.com');\n *    res.redirect('../login'); // /blog/post/1 -> /blog/login\n *\n * @public\n */\n\nres.redirect = function redirect(url) {\n  var address = url;\n  var body;\n  var status = 302;\n\n  // allow status / url\n  if (arguments.length === 2) {\n    status = arguments[0]\n    address = arguments[1]\n  }\n\n  if (!address) {\n    deprecate('Provide a url argument');\n  }\n\n  if (typeof address !== 'string') {\n    deprecate('Url must be a string');\n  }\n\n  if (typeof status !== 'number') {\n    deprecate('Status must be a number');\n  }\n\n  // Set location header\n  address = this.location(address).get('Location');\n\n  // Support text/{plain,html} by default\n  this.format({\n    text: function(){\n      body = statuses.message[status] + '. Redirecting to ' + address\n    },\n\n    html: function(){\n      var u = escapeHtml(address);\n      body = '<!DOCTYPE html><head><title>' + statuses.message[status] + '</title></head>'\n       + '<body><p>' + statuses.message[status] + '. Redirecting to ' + u + '</p></body>'\n    },\n\n    default: function(){\n      body = '';\n    }\n  });\n\n  // Respond\n  this.status(status);\n  this.set('Content-Length', Buffer.byteLength(body));",
+        "imports": "content-disposition,http-errors,depd,encodeurl,escape-html,node:http,on-finished,mime-types,node:path,statuses,cookie-signature,./utils,cookie,send,vary,node:buffer"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The `res.redirect` function starts by assigning the target URL to `address` and a default status code of 302.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "var address = url;\nvar body;\nvar status = 302;",
+        "references": [
+          {
+            "file_path": "lib/response.js",
+            "start_line": 801,
+            "end_line": 860
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "If two arguments are passed, the first is treated as the status code and the second as the redirect URL, overriding the defaults.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "if (arguments.length === 2) {\n  status = arguments[0]\n  address = arguments[1]\n}",
+        "references": [
+          {
+            "file_path": "lib/response.js",
+            "start_line": 801,
+            "end_line": 860
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The function validates that a URL is provided, that it is a string, and that the status is a number, issuing deprecation warnings otherwise.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "if (!address) {\n  deprecate('Provide a url argument');\n}\n\nif (typeof address !== 'string') {\n  deprecate('Url must be a string');\n}\n\nif (typeof status !== 'number') {\n  deprecate('Status must be a number');\n}",
+        "references": [
+          {
+            "file_path": "lib/response.js",
+            "start_line": 801,
+            "end_line": 860
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "It then sets the `Location` header by calling `this.location(address).get('Location')`, which encodes the URL and stores it in the response headers.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "address = this.location(address).get('Location');",
+        "references": [
+          {
+            "file_path": "lib/response.js",
+            "start_line": 801,
+            "end_line": 860
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "A response body is generated based on the requested format (text or html) that includes the status message and the redirect URL.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "this.format({\n  text: function(){\n    body = statuses.message[status] + '. Redirecting to ' + address\n  },\n\n  html: function(){\n    var u = escapeHtml(address);\n    body = '<!DOCTYPE html><head><title>' + statuses.message[status] + '</title></head>'\n     + '<body><p>' + statuses.message[status] + '. Redirecting to ' + u + '</p></body>'\n  },\n\n  default: function(){\n    body = '';\n  }\n});",
+        "references": [
+          {
+            "file_path": "lib/response.js",
+            "start_line": 801,
+            "end_line": 860
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "Finally, the response status is set, the `Content\u2011Length` header is calculated from the body, and the response is sent.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "this.status(status);\nthis.set('Content-Length', Buffer.byteLength(body));",
+        "references": [
+          {
+            "file_path": "lib/response.js",
+            "start_line": 801,
+            "end_line": 860
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.81,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.02,
+        "output_chars": 179,
+        "summary": "8 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.07,
+        "output_chars": 15593,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 1.66,
+        "output_chars": 2510,
+        "summary": "6 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.95,
+        "output_chars": 2713,
+        "summary": "6 verified, 0 unverified"
+      }
+    ]
+  },
+  "Where is the client IP address worked out from a request?": {
+    "answer": "1. The client IP address is obtained via the `req.ip` getter, which calls `proxyaddr(this, trust)` to resolve the IP based on the request and the trust\u2011proxy function. (lib/request.js:301-360)",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/request.js::<module>:301",
+        "file_path": "lib/request.js",
+        "start_line": 301,
+        "end_line": 360,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "  var trust = this.app.get('trust proxy fn');\n\n  if (!trust(this.socket.remoteAddress, 0)) {\n    return proto;\n  }\n\n  // Note: X-Forwarded-Proto is normally only ever a\n  //       single value, but this is to be safe.\n  var header = this.get('X-Forwarded-Proto') || proto\n  var index = header.indexOf(',')\n\n  return index !== -1\n    ? header.substring(0, index).trim()\n    : header.trim()\n});\n\n/**\n * Short-hand for:\n *\n *    req.protocol === 'https'\n *\n * @return {Boolean}\n * @public\n */\n\ndefineGetter(req, 'secure', function secure(){\n  return this.protocol === 'https';\n});\n\n/**\n * Return the remote address from the trusted proxy.\n *\n * This is the remote address on the socket unless\n * \"trust proxy\" is set.\n *\n * @return {String}\n * @public\n */\n\ndefineGetter(req, 'ip', function ip(){\n  var trust = this.app.get('trust proxy fn');\n  return proxyaddr(this, trust);\n});\n\n/**\n * When \"trust proxy\" is set, trusted proxy addresses + client.\n *\n * For example if the value were \"client, proxy1, proxy2\"\n * you would receive the array `[\"client\", \"proxy1\", \"proxy2\"]`\n * where \"proxy2\" is the furthest down-stream and \"proxy1\" and\n * \"proxy2\" were trusted.\n *\n * @return {Array}\n * @public\n */\n\ndefineGetter(req, 'ips', function ips() {\n  var trust = this.app.get('trust proxy fn');\n  var addrs = proxyaddr.all(this, trust);\n",
+        "imports": "accepts,node:net,type-is,node:http,fresh,range-parser,parseurl,proxy-addr"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The client IP address is obtained via the `req.ip` getter, which calls `proxyaddr(this, trust)` to resolve the IP based on the request and the trust\u2011proxy function.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "defineGetter(req, 'ip', function ip(){\n  var trust = this.app.get('trust proxy fn');\n  return proxyaddr(this, trust);\n});",
+        "references": [
+          {
+            "file_path": "lib/request.js",
+            "start_line": 301,
+            "end_line": 360
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.81,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.04,
+        "output_chars": 142,
+        "summary": "6 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.05,
+        "output_chars": 13012,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.85,
+        "output_chars": 449,
+        "summary": "1 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.92,
+        "output_chars": 537,
+        "summary": "1 verified, 0 unverified"
+      }
+    ]
+  },
+  "How is a view template found on disk and rendered?": {
+    "answer": "1. When a view is requested, Express creates a new View instance with the view name and configuration. (lib/application.js:551-610)\n2. The View constructor determines the file extension, loads the appropriate engine if not already cached, and then looks up the file path. (lib/view.js:52-95)\n3. The application\u2019s render function wraps this call in tryRender, which catches synchronous errors and forwards them to the provided callback. (lib/application.js:625-631)\n\n3 item(s) could not be verified against the code and were left out.",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/application.js::<module>:551",
+        "file_path": "lib/application.js",
+        "start_line": 551,
+        "end_line": 610,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "\n    view = new View(name, {\n      defaultEngine: this.get('view engine'),\n      root: this.get('views'),\n      engines: engines\n    });\n\n    if (!view.path) {\n      var dirs = Array.isArray(view.root) && view.root.length > 1\n        ? 'directories \"' + view.root.slice(0, -1).join('\", \"') + '\" or \"' + view.root[view.root.length - 1] + '\"'\n        : 'directory \"' + view.root + '\"'\n      var err = new Error('Failed to lookup view \"' + name + '\" in views ' + dirs);\n      err.view = view;\n      return done(err);\n    }\n\n    // prime the cache\n    if (renderOptions.cache) {\n      cache[name] = view;\n    }\n  }\n\n  // render\n  tryRender(view, renderOptions, done);\n};\n\n/**\n * Listen for connections.\n *\n * A node `http.Server` is returned, with this\n * application (which is a `Function`) as its\n * callback. If you wish to create both an HTTP\n * and HTTPS server you may do so with the \"http\"\n * and \"https\" modules as shown here:\n *\n *    var http = require('node:http')\n *      , https = require('node:https')\n *      , express = require('express')\n *      , app = express();\n *\n *    http.createServer(app).listen(80);\n *    https.createServer({ ... }, app).listen(443);\n *\n * @return {http.Server}\n * @public\n */\n\napp.listen = function listen() {\n  var server = http.createServer(this)\n  var args = slice.call(arguments)\n  if (typeof args[args.length - 1] === 'function') {\n    var done = args[args.length - 1] = once(args[args.length - 1])\n    server.once('error', done)\n  }\n  return server.listen.apply(server, args)\n}\n\n/**\n * Log error using console.error.\n *",
+        "imports": "finalhandler,debug,./view,node:http,./utils,node:path,once,router"
+      },
+      {
+        "id": "lib/view.js::View:52",
+        "file_path": "lib/view.js",
+        "start_line": 52,
+        "end_line": 95,
+        "symbol_name": "View",
+        "symbol_type": "function",
+        "language": "javascript",
+        "code": "function View(name, options) {\n  var opts = options || {};\n\n  this.defaultEngine = opts.defaultEngine;\n  this.ext = extname(name);\n  this.name = name;\n  this.root = opts.root;\n\n  if (!this.ext && !this.defaultEngine) {\n    throw new Error('No default engine was specified and no extension was provided.');\n  }\n\n  var fileName = name;\n\n  if (!this.ext) {\n    // get extension from default engine name\n    this.ext = this.defaultEngine[0] !== '.'\n      ? '.' + this.defaultEngine\n      : this.defaultEngine;\n\n    fileName += this.ext;\n  }\n\n  if (!opts.engines[this.ext]) {\n    // load engine\n    var mod = this.ext.slice(1)\n    debug('require \"%s\"', mod)\n\n    // default engine export\n    var fn = require(mod).__express\n\n    if (typeof fn !== 'function') {\n      throw new Error('Module \"' + mod + '\" does not provide a view engine.')\n    }\n\n    opts.engines[this.ext] = fn\n  }\n\n  // store loaded engine\n  this.engine = opts.engines[this.ext];\n\n  // lookup path\n  this.path = this.lookup(fileName);\n}",
+        "imports": "debug,node:path,node:fs"
+      },
+      {
+        "id": "lib/application.js::tryRender:625",
+        "file_path": "lib/application.js",
+        "start_line": 625,
+        "end_line": 631,
+        "symbol_name": "tryRender",
+        "symbol_type": "function",
+        "language": "javascript",
+        "code": "function tryRender(view, options, callback) {\n  try {\n    view.render(options, callback);\n  } catch (err) {\n    callback(err);\n  }\n}",
+        "imports": "finalhandler,debug,./view,node:http,./utils,node:path,once,router"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When a view is requested, Express creates a new View instance with the view name and configuration.",
+        "chunk_labels": [
+          "C5"
+        ],
+        "evidence": "view = new View(name, {\n  defaultEngine: this.get('view engine'),\n  root: this.get('views'),\n  engines: engines\n});",
+        "references": [
+          {
+            "file_path": "lib/application.js",
+            "start_line": 551,
+            "end_line": 610
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The View constructor determines the file extension, loads the appropriate engine if not already cached, and then looks up the file path.",
+        "chunk_labels": [
+          "C7"
+        ],
+        "evidence": "this.path = this.lookup(fileName);",
+        "references": [
+          {
+            "file_path": "lib/view.js",
+            "start_line": 52,
+            "end_line": 95
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "The application\u2019s render function wraps this call in tryRender, which catches synchronous errors and forwards them to the provided callback.",
+        "chunk_labels": [
+          "C9"
+        ],
+        "evidence": "function tryRender(view, options, callback) {\n  try {\n    view.render(options, callback);\n  } catch (err) {\n    callback(err);\n  }\n}",
+        "references": [
+          {
+            "file_path": "lib/application.js",
+            "start_line": 625,
+            "end_line": 631
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [
+      {
+        "text": "The lookup method iterates over the configured view roots, resolves each candidate path, and calls resolve to find the actual file.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "var loc = resolve(root, name);\nvar dir = dirname(loc);\nvar file = basename(loc);\npath = this.resolve(dir, file);",
+        "references": [
+          {
+            "file_path": "lib/view.js",
+            "start_line": 96,
+            "end_line": 155
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      },
+      {
+        "text": "The resolve method checks for a file matching \"<path>.<ext>\" and, if not found, for an \"index\" file inside a directory with the same base name.",
+        "chunk_labels": [
+          "C6"
+        ],
+        "evidence": "var path = join(dir, file);\nvar stat = tryStat(path);\nif (stat && stat.isFile()) {\n  return path;\n}\npath = join(dir, basename(file, ext), 'index' + ext);\nstat = tryStat(path);\nif (stat && stat.isFile()) {\n  return path;\n}",
+        "references": [
+          {
+            "file_path": "lib/view.js",
+            "start_line": 146,
+            "end_line": 196
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      },
+      {
+        "text": "Once the view path is resolved, the render method of the View instance invokes the engine's render function, ensuring the callback is always asynchronous.",
+        "chunk_labels": [
+          "C6"
+        ],
+        "evidence": "this.engine(this.path, options, function onRender() {\n  // copy arguments\n  var args = new Array(arguments.length);\n  var cntx = this;\n  for (var i = 0; i < arguments.length; i++) {\n    args[i] = arguments[i];\n  }\n  return process.nextTick(function renderTick() {\n    return callback.apply(cntx, args);\n  });\n});",
+        "references": [
+          {
+            "file_path": "lib/view.js",
+            "start_line": 146,
+            "end_line": 196
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      }
+    ],
+    "retries": 2,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.56,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.04,
+        "output_chars": 251,
+        "summary": "9 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.86,
+        "output_chars": 12364,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 2.66,
+        "output_chars": 1921,
+        "summary": "4 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 4.94,
+        "output_chars": 2177,
+        "summary": "2 verified, 2 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.25,
+        "output_chars": 13158,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 24.93,
+        "output_chars": 2614,
+        "summary": "6 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 11.26,
+        "output_chars": 2967,
+        "summary": "3 verified, 3 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.25,
+        "output_chars": 13158,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.0,
+        "output_chars": 2614,
+        "summary": "6 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.01,
+        "output_chars": 2968,
+        "summary": "3 verified, 3 unverified"
+      }
+    ]
+  },
+  "Where is the trust proxy setting turned into a function?": {
+    "answer": "1. When the app sets the \"trust proxy\" setting, it calls the compileTrust helper to turn the value into a function. (lib/application.js:351-410)\n\n1 item(s) could not be verified against the code and were left out.",
+    "task_type": "qa",
+    "citations": [
+      {
+        "id": "lib/application.js::<module>:351",
+        "file_path": "lib/application.js",
+        "start_line": 351,
+        "end_line": 410,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "app.set = function set(setting, val) {\n  if (arguments.length === 1) {\n    // app.get(setting)\n    return this.settings[setting];\n  }\n\n  debug('set \"%s\" to %o', setting, val);\n\n  // set value\n  this.settings[setting] = val;\n\n  // trigger matched settings\n  switch (setting) {\n    case 'etag':\n      this.set('etag fn', compileETag(val));\n      break;\n    case 'query parser':\n      this.set('query parser fn', compileQueryParser(val));\n      break;\n    case 'trust proxy':\n      this.set('trust proxy fn', compileTrust(val));\n\n      // trust proxy inherit back-compat\n      Object.defineProperty(this.settings, trustProxyDefaultSymbol, {\n        configurable: true,\n        value: false\n      });\n\n      break;\n  }\n\n  return this;\n};\n\n/**\n * Return the app's absolute pathname\n * based on the parent(s) that have\n * mounted it.\n *\n * For example if the application was\n * mounted as \"/admin\", which itself\n * was mounted as \"/blog\" then the\n * return value would be \"/blog/admin\".\n *\n * @return {String}\n * @private\n */\n\napp.path = function path() {\n  return this.parent\n    ? this.parent.path() + this.mountpath\n    : '';\n};\n\n/**\n * Check if `setting` is enabled (truthy).\n *\n *    app.enabled('foo')\n *    // => false\n *",
+        "imports": "finalhandler,debug,./view,node:http,./utils,node:path,once,router"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "When the app sets the \"trust proxy\" setting, it calls the compileTrust helper to turn the value into a function.",
+        "chunk_labels": [
+          "C4"
+        ],
+        "evidence": "this.set('trust proxy fn', compileTrust(val));",
+        "references": [
+          {
+            "file_path": "lib/application.js",
+            "start_line": 351,
+            "end_line": 410
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [
+      {
+        "text": "The compileTrust function (in utils.js) returns a function based on the provided value, handling booleans, numbers, strings, arrays, or a custom function.",
+        "chunk_labels": [
+          "C7"
+        ],
+        "evidence": "exports.compileTrust = function(val) { ... return proxyaddr.compile(val || []); }",
+        "references": [
+          {
+            "file_path": "lib/utils.js",
+            "start_line": 171,
+            "end_line": 230
+          }
+        ],
+        "kind": "explanation",
+        "reason": "evidence not found in the cited lines"
+      }
+    ],
+    "retries": 2,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.79,
+        "output_chars": 19,
+        "summary": "task type: qa"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.03,
+        "output_chars": 19,
+        "summary": "0 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.95,
+        "output_chars": 13547,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 2.12,
+        "output_chars": 667,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 1.02,
+        "output_chars": 831,
+        "summary": "1 verified, 1 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.09,
+        "output_chars": 16800,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 29.34,
+        "output_chars": 692,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 6.0,
+        "output_chars": 851,
+        "summary": "1 verified, 1 unverified - retrying with more code"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 0.09,
+        "output_chars": 16800,
+        "summary": "10 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 0.0,
+        "output_chars": 692,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.0,
+        "output_chars": 852,
+        "summary": "1 verified, 1 unverified"
+      }
+    ]
+  },
+  "Which local modules does the application module depend on?": {
+    "answer": "1. The application module loads the local view module with a relative require. (lib/application.js:1-60)\n2. It also loads local utility functions from the utils module using a relative require. (lib/application.js:1-60)",
+    "task_type": "dependency",
+    "citations": [
+      {
+        "id": "lib/application.js::<module>:1",
+        "file_path": "lib/application.js",
+        "start_line": 1,
+        "end_line": 60,
+        "symbol_name": "<module>",
+        "symbol_type": "module",
+        "language": "javascript",
+        "code": "/*!\n * express\n * Copyright(c) 2009-2013 TJ Holowaychuk\n * Copyright(c) 2013 Roman Shtylman\n * Copyright(c) 2014-2015 Douglas Christopher Wilson\n * MIT Licensed\n */\n\n'use strict';\n\n/**\n * Module dependencies.\n * @private\n */\n\nvar finalhandler = require('finalhandler');\nvar debug = require('debug')('express:application');\nvar View = require('./view');\nvar http = require('node:http');\nvar methods = require('./utils').methods;\nvar compileETag = require('./utils').compileETag;\nvar compileQueryParser = require('./utils').compileQueryParser;\nvar compileTrust = require('./utils').compileTrust;\nvar resolve = require('node:path').resolve;\nvar once = require('once')\nvar Router = require('router');\n\n/**\n * Module variables.\n * @private\n */\n\nvar slice = Array.prototype.slice;\nvar flatten = Array.prototype.flat;\n\n/**\n * Application prototype.\n */\n\nvar app = exports = module.exports = {};\n\n/**\n * Variable for trust proxy inheritance back-compat\n * @private\n */\n\nvar trustProxyDefaultSymbol = '@@symbol:trust_proxy_default';\n\n/**\n * Initialize the server.\n *\n *   - setup default configuration\n *   - setup default middleware\n *   - setup route reflection methods\n *\n * @private\n */\n\napp.init = function init() {\n  var router = null;",
+        "imports": "finalhandler,debug,./view,node:http,./utils,node:path,once,router"
+      }
+    ],
+    "verified_findings": [
+      {
+        "text": "The application module loads the local view module with a relative require.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "var View = require('./view');",
+        "references": [
+          {
+            "file_path": "lib/application.js",
+            "start_line": 1,
+            "end_line": 60
+          }
+        ],
+        "kind": "explanation"
+      },
+      {
+        "text": "It also loads local utility functions from the utils module using a relative require.",
+        "chunk_labels": [
+          "C1"
+        ],
+        "evidence": "var methods = require('./utils').methods;",
+        "references": [
+          {
+            "file_path": "lib/application.js",
+            "start_line": 1,
+            "end_line": 60
+          }
+        ],
+        "kind": "explanation"
+      }
+    ],
+    "unverified": [],
+    "retries": 0,
+    "trace": [
+      {
+        "agent": "orchestrator",
+        "seconds": 0.61,
+        "output_chars": 27,
+        "summary": "task type: dependency"
+      },
+      {
+        "agent": "repository",
+        "seconds": 0.04,
+        "output_chars": 502,
+        "summary": "15 likely file(s)"
+      },
+      {
+        "agent": "retrieval",
+        "seconds": 1.14,
+        "output_chars": 11204,
+        "summary": "8 code chunk(s) retrieved"
+      },
+      {
+        "agent": "explainer",
+        "seconds": 2.33,
+        "output_chars": 527,
+        "summary": "2 explanation step(s)"
+      },
+      {
+        "agent": "verifier",
+        "seconds": 0.74,
+        "output_chars": 638,
+        "summary": "2 verified, 0 unverified"
+      }
+    ]
   }
 }
