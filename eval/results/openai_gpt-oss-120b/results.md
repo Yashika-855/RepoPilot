@@ -7,4 +7,4 @@ Model: openai/gpt-oss-120b
 | Correct file named, plain model | 66% (21/32) |
 | Correct file cited, RepoPilot | 84% (27/32) |
 | Verification pass rate | 88% (75/85) |
-| Citation accuracy (hand checked) | not measured |
+| Citation accuracy (hand checked) | 90% (27/30) |
