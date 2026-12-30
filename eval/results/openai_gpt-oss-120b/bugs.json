@@ -1,0 +1,38 @@
+{
+  "signer.py": [],
+  "timed.py": [],
+  "encoding.py": [
+    {
+      "chunk_label": "C8",
+      "severity": "medium",
+      "description": "Incorrect padding calculation for Base64 URL-safe decoding. The code adds `len(string) % 4` padding characters, but the correct number of padding bytes needed is `(4 - len(string) % 4) % 4`. This can cause `base64.urlsafe_b64decode` to raise an error for strings whose length modulo 4 is not zero.",
+      "evidence": "string += b\"=\" * (len(string) % 4)",
+      "fix": "Replace the padding line with:\n```python\npadding = (4 - len(string) % 4) % 4\nstring += b\"=\" * padding\n```",
+      "confidence": 0.95,
+      "references": [
+        {
+          "file_path": "src/itsdangerous/encoding.py",
+          "start_line": 28,
+          "end_line": 38
+        }
+      ],
+      "kind": "bug"
+    },
+    {
+      "chunk_label": "C4",
+      "severity": "low",
+      "description": "`want_bytes` accepts any type and returns it unchanged when it is not a `str`. This can lead to downstream functions receiving unexpected non\u2011bytes objects (e.g., `int`, `list`) and failing with obscure errors.",
+      "evidence": "if isinstance(s, str):\n        s = s.encode(encoding, errors)\n\n    return s",
+      "fix": "Add a type check to ensure the input is either `str` or `bytes`, raising a clear exception otherwise:\n```python\nif isinstance(s, str):\n    return s.encode(encoding, errors)\nelif isinstance(s, bytes):\n    return s\nelse:\n    raise TypeError(f\"want_bytes expects str or bytes, got {type(s).__name__}\")\n```",
+      "confidence": 0.8,
+      "references": [
+        {
+          "file_path": "src/itsdangerous/encoding.py",
+          "start_line": 11,
+          "end_line": 17
+        }
+      ],
+      "kind": "bug"
+    }
+  ]
+}
