@@ -5,8 +5,6 @@ import json
 import logging
 import os
 
-from langchain_google_genai import ChatGoogleGenerativeAI
-
 _cache = {}
 JSON_ATTEMPTS = 2
 
@@ -35,6 +33,9 @@ def get_llm():
             model=model_name(), api_key=os.environ["GROQ_API_KEY"],
             temperature=0, max_retries=5, **extra
         )
+    # imported only when used: this library needs about 50 MB of memory
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
     return ChatGoogleGenerativeAI(
         model=model_name(), api_key=os.environ["GEMINI_API_KEY"], max_retries=3
     )

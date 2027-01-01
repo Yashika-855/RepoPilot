@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -12,16 +13,19 @@ from backend.ingestion.parser import chunk_file
 from backend.retrieval import code_graph, vector_store
 
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
+# Chunks embedded at a time. A small number needs much less memory (free servers have 512 MB).
+EMBED_BATCH = int(os.getenv("EMBED_BATCH", "4"))
 
 
 @lru_cache(maxsize=1)
 def get_model() -> TextEmbedding:
-    return TextEmbedding(MODEL_NAME)
+    # one thread and no memory arena: slower, but memory is returned after use
+    return TextEmbedding(MODEL_NAME, threads=1, enable_cpu_mem_arena=False)
 
 
 def embed_chunks(chunks: list[dict]) -> list[list[float]]:
     texts = [f"{c['file_path']}\n{c['symbol_name']}\n{c['code']}" for c in chunks]
-    return [v.tolist() for v in get_model().passage_embed(texts, batch_size=16)]
+    return [v.tolist() for v in get_model().passage_embed(texts, batch_size=EMBED_BATCH)]
 
 
 def embed_query(query: str) -> list[float]:
