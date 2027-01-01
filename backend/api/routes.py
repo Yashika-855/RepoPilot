@@ -5,17 +5,20 @@ from __future__ import annotations
 import json
 import logging
 import re
+import shutil
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from backend import limits
 from backend.ingestion.file_filter import analyze_repository_files
 from backend.ingestion.github_client import (
     GitHubIngestionError,
+    RepoTooLargeError,
     download_repo,
     get_commit_sha,
     make_repo_id,
@@ -38,7 +41,32 @@ class IngestRequest(BaseModel):
     repo_url: str
 
 
-@router.post("/ingest")
+def visitor_id(request: Request) -> str:
+    """Who is asking. The web page sends an ID per browser session; otherwise the IP address is used.
+
+    All visitors of a deployed web page reach the backend from one address, so the IP alone
+    would make them share a limit. The ID can be faked, so there is also a daily total.
+    """
+    sent = request.headers.get("X-Visitor-ID", "")[:64]
+    return sent or (request.client.host if request.client else "unknown")
+
+
+def apply_limit(take, request: Request) -> None:
+    try:
+        take(visitor_id(request))
+    except limits.LimitReached as exc:
+        raise HTTPException(429, str(exc), headers={"Retry-After": str(exc.retry_after)}) from exc
+
+
+def limit_ingest(payload: IngestRequest, request: Request) -> None:
+    try:
+        parse_repo_url(payload.repo_url)  # a mistyped URL must not use up the limit
+    except GitHubIngestionError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    apply_limit(limits.take_ingest, request)
+
+
+@router.post("/ingest", dependencies=[Depends(limit_ingest)])
 def ingest_repository(payload: IngestRequest) -> dict:
     """Download a public GitHub repository and return its structural summary."""
     try:
@@ -47,6 +75,12 @@ def ingest_repository(payload: IngestRequest) -> dict:
         repo_id = make_repo_id(owner, repo, sha)
         repo_path = download_repo(owner, repo, sha)
         summary = analyze_repository_files(repo_path)
+        if summary["file_count"] > limits.MAX_REPO_FILES:
+            shutil.rmtree(repo_path, ignore_errors=True)
+            raise RepoTooLargeError(
+                f"This repository has {summary['file_count']} readable files. "
+                f"The limit is {limits.MAX_REPO_FILES}. Try a smaller repository."
+            )
         chunk_count = index_repository(repo_id, repo_path, summary)
     except GitHubIngestionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -141,12 +175,25 @@ def check_repo(repo_id: str) -> None:
         raise HTTPException(404, "Unknown repo_id. Analyze the repository first.")
 
 
+def cache_key(req: AskRequest) -> tuple:
+    return (req.repo_id, " ".join(req.question.lower().split()), req.task_type)
+
+
+def limit_question(req: AskRequest, request: Request) -> None:
+    """Checked for web requests only. Scripts that call ask() directly are not limited."""
+    if len(req.question) > limits.MAX_QUESTION_CHARS:
+        raise HTTPException(422, f"The question is too long. The limit is {limits.MAX_QUESTION_CHARS} characters.")
+    check_repo(req.repo_id)
+    if cache_key(req) not in _cache:  # a saved answer costs no model requests
+        apply_limit(limits.take_question, request)
+
+
 def answer_events(req: AskRequest):
     """Run the agents and yield progress events, then one result (or error) event.
 
     A repeated question about the same indexed commit is answered from the cache.
     """
-    key = (req.repo_id, " ".join(req.question.lower().split()), req.task_type)
+    key = cache_key(req)
     if key in _cache:
         _cache.move_to_end(key)
         yield {"event": "cached"}
@@ -178,7 +225,7 @@ def answer_events(req: AskRequest):
     yield {"event": "result", "data": result}
 
 
-@router.post("/ask")
+@router.post("/ask", dependencies=[Depends(limit_question)])
 def ask(req: AskRequest) -> dict:
     """Run the agents on a question about an indexed repository."""
     check_repo(req.repo_id)
@@ -190,7 +237,7 @@ def ask(req: AskRequest) -> dict:
     raise HTTPException(500, "Something went wrong while answering. Please try again.")
 
 
-@router.post("/ask/stream")
+@router.post("/ask/stream", dependencies=[Depends(limit_question)])
 def ask_stream(req: AskRequest) -> StreamingResponse:
     """Same as /ask, but sends one JSON line per finished agent so the UI can show progress."""
     check_repo(req.repo_id)

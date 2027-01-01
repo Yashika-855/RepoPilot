@@ -13,10 +13,12 @@ from urllib.parse import urlparse
 
 import requests
 
+from backend import limits
+
 GITHUB_API_BASE = "https://api.github.com"
 DEFAULT_REPOS_DIR = Path("data") / "repos"
-MAX_DOWNLOAD_BYTES = 60 * 1024 * 1024  # 60 MB
-MAX_EXTRACTED_BYTES = 200 * 1024 * 1024  # 200 MB
+MAX_DOWNLOAD_BYTES = limits.MAX_REPO_MB * 1024 * 1024  # size of the zip from GitHub
+MAX_EXTRACTED_BYTES = 5 * MAX_DOWNLOAD_BYTES  # size after unzipping
 REQUEST_TIMEOUT_SECONDS = 30
 DOWNLOAD_TIMEOUT_SECONDS = 120
 _VALID_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")

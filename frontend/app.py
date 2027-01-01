@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import uuid
 from pathlib import Path
 
 import pandas as pd
@@ -17,6 +18,7 @@ SEVERITY = {"high": ":red[**HIGH**]", "medium": ":orange[**MEDIUM**]", "low": ":
 
 st.set_page_config(page_title="RepoPilot", layout="wide")
 ss = st.session_state
+ss.setdefault("visitor", uuid.uuid4().hex)  # lets the backend count limits per visitor
 ss.setdefault("repo", None)      # summary returned by /ingest
 ss.setdefault("history", [])     # chat results
 ss.setdefault("scans", {})       # latest Bugs / Review results
@@ -45,7 +47,8 @@ def rejected(response):
 def call(method, path, body=None):
     """Call the backend. Show a friendly message and return None on any failure."""
     try:
-        response = requests.request(method, f"{API}{path}", json=body, timeout=600)
+        response = requests.request(method, f"{API}{path}", json=body, timeout=600,
+                                    headers={"X-Visitor-ID": ss.visitor})
     except requests.RequestException as exc:
         st.error(request_error(exc))
         return None
@@ -65,7 +68,8 @@ def ask_with_progress(body):
     data = None
     with st.status("The agents are reading the code...", expanded=True) as status:
         try:
-            response = requests.request("POST", f"{API}/ask/stream", json=body, timeout=600, stream=True)
+            response = requests.request("POST", f"{API}/ask/stream", json=body, timeout=600, stream=True,
+                                        headers={"X-Visitor-ID": ss.visitor})
         except requests.RequestException as exc:
             status.update(label="Could not reach the backend", state="error")
             st.error(request_error(exc))
@@ -191,7 +195,7 @@ def show_findings(record, kind, empty_text):
 
 
 def scan_tab(task_type, title, button, prompt, kinds):
-    focus = st.text_input("Focus (optional)", key=f"focus_{task_type}",
+    focus = st.text_input("Focus (optional)", key=f"focus_{task_type}", max_chars=400,
                           placeholder="e.g. the load_models function, or app.py")
     if st.button(button, key=f"scan_{task_type}"):
         question = f"{prompt} {focus.strip()}" if focus.strip() else f"{prompt} this repository"
@@ -280,7 +284,7 @@ if not ss.repo:
                 "3. Download the **Report** when you are done.")
     st.stop()
 
-question = st.chat_input("Ask about the code")
+question = st.chat_input("Ask about the code", max_chars=500)
 if question:
     record = run_question(question)
     if record:
