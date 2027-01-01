@@ -1,0 +1,56 @@
+{
+  "signer.py": [
+    {
+      "chunk_label": "C9",
+      "severity": "medium",
+      "description": "The `secret_key` property assumes that `self.secret_keys` is non\u2011empty and accesses `self.secret_keys[-1]`. If the signer is instantiated with an empty iterable for `secret_key`, this will raise an IndexError at runtime.",
+      "evidence": "return self.secret_keys[-1]",
+      "fix": "Add a check in `__init__` (or in the property) to ensure `self.secret_keys` is not empty and raise a clear ValueError, e.g.,\n```python\nif not self.secret_keys:\n    raise ValueError('secret_key must contain at least one key')\n```",
+      "confidence": 0.95,
+      "references": [
+        {
+          "file_path": "src/itsdangerous/signer.py",
+          "start_line": 175,
+          "end_line": 180
+        }
+      ],
+      "kind": "bug"
+    }
+  ],
+  "timed.py": [
+    {
+      "chunk_label": "C2",
+      "severity": "high",
+      "description": "The timestamp age validation logic is inverted. It raises `SignatureExpired` when `age < max_age` instead of when the signature is older than the allowed max_age (`age > max_age`). This causes valid signatures to be rejected and expired signatures to be accepted.",
+      "evidence": "if age < max_age:\n    raise SignatureExpired(\n        f\"Signature age {age} > {max_age} seconds\",\n        payload=value,\n        date_signed=self.timestamp_to_datetime(ts_int),\n    )",
+      "fix": "Change the condition to `if age > max_age:` so that an exception is raised only when the signature is older than the allowed maximum age.",
+      "confidence": 0.95,
+      "references": [
+        {
+          "file_path": "src/itsdangerous/timed.py",
+          "start_line": 22,
+          "end_line": 167
+        }
+      ],
+      "kind": "bug"
+    }
+  ],
+  "encoding.py": [
+    {
+      "chunk_label": "C4",
+      "severity": "medium",
+      "description": "Incorrect padding calculation for URL-safe base64 decoding. Adding `len(string) % 4` bytes of \"=\" may produce too many padding characters, causing decoding errors for strings whose length is already a multiple of 4.",
+      "evidence": "string += b\"=\" * (len(string) % 4)",
+      "fix": "Replace the padding line with:\n```python\npadding = (4 - len(string) % 4) % 4\nstring += b\"=\" * padding\n```",
+      "confidence": 0.97,
+      "references": [
+        {
+          "file_path": "src/itsdangerous/encoding.py",
+          "start_line": 28,
+          "end_line": 38
+        }
+      ],
+      "kind": "bug"
+    }
+  ]
+}

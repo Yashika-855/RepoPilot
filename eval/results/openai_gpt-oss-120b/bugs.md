@@ -1,6 +1,6 @@
 Model: openai/gpt-oss-120b
 
-Planted bugs found: 1/5
+Planted bugs found: 2/5
 Other verified findings (check each for false alarms): 1
 
-- src/itsdangerous/encoding.py:11-17 `want_bytes` accepts any type and returns it unchanged when it is not a `str`. This can lead to downstream functions receiving unexpected non‑bytes objects (e.g., `int`, `list`) and failing with obscure errors.
+- src/itsdangerous/signer.py:175-180 The `secret_key` property assumes that `self.secret_keys` is non‑empty and accesses `self.secret_keys[-1]`. If the signer is instantiated with an empty iterable for `secret_key`, this will raise an IndexError at runtime.
