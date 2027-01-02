@@ -13,7 +13,19 @@ sys.path.insert(0, str(Path(__file__).parent))  # so "import helpers" works howe
 import helpers  # noqa: E402
 
 load_dotenv()
-API = os.getenv("BACKEND_URL", "http://localhost:8000")
+
+
+def _backend_url():
+    url = os.getenv("BACKEND_URL", "").strip()
+    if not url:
+        try:
+            url = str(st.secrets.get("BACKEND_URL", "")).strip()
+        except Exception:
+            url = ""
+    return (url or "http://localhost:8000").rstrip("/")
+
+
+API = _backend_url()
 SEVERITY = {"high": ":red[**HIGH**]", "medium": ":orange[**MEDIUM**]", "low": ":blue[**LOW**]"}
 
 st.set_page_config(page_title="RepoPilot", layout="wide")
@@ -55,7 +67,8 @@ def call(method, path, body=None):
     try:
         payload = response.json()
     except ValueError:
-        st.error("The backend sent a reply that could not be read.")
+        code = getattr(response, "status_code", "unknown")
+        st.error(f"The backend returned HTTP {code} instead of JSON. Check BACKEND_URL and Render server logs.")
         return None
     if not response.ok:
         st.error(rejected(response))
